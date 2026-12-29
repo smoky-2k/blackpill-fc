@@ -1,6 +1,6 @@
-# Quadcopter Flight Controller
+# STM32 Black Pill Flight Controller
 
-A flight controller I built on perfboard around an STM32F411 Black Pill, running INAV 7.1.2 with my own board target.
+A quadcopter flight controller I built on perfboard around an STM32F411 Black Pill, running INAV 7.1.2 with my own board target.
 
 ![STM32F411](https://img.shields.io/badge/MCU-STM32F411-blue)
 ![INAV 7.1.2](https://img.shields.io/badge/firmware-INAV%207.1.2-blue)
@@ -81,7 +81,7 @@ git clone --depth 1 --branch 7.1.2 https://github.com/iNavFlight/inav.git
 Apply the patch:
 
 ```bash
-cd inav && git apply ../quadcopter-flight-controller/patches/fcf411quad_qmc5883p.patch
+cd inav && git apply ../stm32-blackpill-flight-controller/patches/fcf411quad_qmc5883p.patch
 ```
 
 Then build the `FCF411QUAD` target the usual INAV way.
