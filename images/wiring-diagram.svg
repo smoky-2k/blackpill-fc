@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 1200 870" font-family="Arial, Helvetica, sans-serif"><rect width="1200" height="870" fill="#fff"/><text x="600" y="34" font-size="24" text-anchor="middle" fill="#14213d" font-weight="700">FCF411QUAD signal wiring</text>
+<text x="600" y="58" font-size="14" text-anchor="middle" fill="#47566f" font-weight="400">STM32F411CEU6 Black Pill, 25 MHz crystal. Pins are grouped by function, not in physical board order.</text>
+<rect x="490" y="80" width="220" height="480" rx="14" fill="#1b2233" stroke="#33415c" stroke-width="1.5"/>
+<text x="600" y="300" font-size="20" text-anchor="middle" fill="#fff" font-weight="700">Black Pill</text>
+<text x="600" y="322" font-size="13" text-anchor="middle" fill="#cbd5e1" font-weight="400">STM32F411</text>
+<text x="600" y="446" font-size="12" text-anchor="middle" fill="#cbd5e1" font-weight="400">Power pins</text>
+<rect x="532" y="454" width="40" height="20" rx="5" fill="#c1121f" stroke="#c1121f" stroke-width="1.5"/>
+<text x="552" y="469" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<rect x="580" y="454" width="40" height="20" rx="5" fill="#b45309" stroke="#b45309" stroke-width="1.5"/>
+<text x="600" y="469" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">3V3</text>
+<rect x="628" y="454" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="648" y="469" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<rect x="30" y="80" width="270" height="80" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="44" y="102" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">FS-iA6B receiver</text>
+<text x="44" y="148" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">+</text>
+<rect x="78" y="133" width="40" height="20" rx="5" fill="#c1121f" stroke="#c1121f" stroke-width="1.5"/>
+<text x="98" y="148" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<text x="132" y="148" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">GND</text>
+<rect x="166" y="133" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="186" y="148" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<polyline points="300,118 490,118" fill="none" stroke="#c026d3" stroke-width="3"/>
+<circle cx="300" cy="118" r="5" fill="#c026d3"/>
+<circle cx="490" cy="118" r="5" fill="#c026d3"/>
+<text x="504" y="123" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PA3</text>
+<text x="286" y="123" font-size="14" text-anchor="end" fill="#14213d" font-weight="400">iBUS servo port</text>
+<rect x="30" y="176" width="270" height="106" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="44" y="200" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">NEO-6M GPS</text>
+<text x="44" y="271" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">VCC</text>
+<rect x="78" y="256" width="40" height="20" rx="5" fill="#c1121f" stroke="#c1121f" stroke-width="1.5"/>
+<text x="98" y="271" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<text x="132" y="271" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">GND</text>
+<rect x="166" y="256" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="186" y="271" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<polyline points="300,215 490,215" fill="none" stroke="#9d174d" stroke-width="3"/>
+<circle cx="300" cy="215" r="5" fill="#9d174d"/>
+<circle cx="490" cy="215" r="5" fill="#9d174d"/>
+<text x="504" y="220" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PA10</text>
+<text x="286" y="220" font-size="14" text-anchor="end" fill="#14213d" font-weight="400">TX</text>
+<polyline points="300,240 490,240" fill="none" stroke="#1d4ed8" stroke-width="3"/>
+<circle cx="300" cy="240" r="5" fill="#1d4ed8"/>
+<circle cx="490" cy="240" r="5" fill="#1d4ed8"/>
+<text x="504" y="245" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PA9</text>
+<text x="286" y="245" font-size="14" text-anchor="end" fill="#14213d" font-weight="400">RX</text>
+<rect x="30" y="292" width="270" height="126" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="44" y="316" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">I2C bus</text>
+<polyline points="300,335 490,335" fill="none" stroke="#0f8b8d" stroke-width="3"/>
+<circle cx="300" cy="335" r="5" fill="#0f8b8d"/>
+<circle cx="490" cy="335" r="5" fill="#0f8b8d"/>
+<text x="504" y="340" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PB8</text>
+<text x="286" y="340" font-size="14" text-anchor="end" fill="#14213d" font-weight="400">SCL</text>
+<polyline points="300,370 490,370" fill="none" stroke="#6d28d9" stroke-width="3"/>
+<circle cx="300" cy="370" r="5" fill="#6d28d9"/>
+<circle cx="490" cy="370" r="5" fill="#6d28d9"/>
+<text x="504" y="375" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PB9</text>
+<text x="286" y="375" font-size="14" text-anchor="end" fill="#14213d" font-weight="400">SDA</text>
+<text x="44" y="340" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">QMC5883P compass (0x2C)</text>
+<text x="44" y="362" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">BMP280 baro (0x76)</text>
+<text x="44" y="384" font-size="12" text-anchor="start" fill="#47566f" font-weight="400">(both share SCL and SDA)</text>
+<text x="44" y="408" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">VCC</text>
+<rect x="78" y="393" width="40" height="20" rx="5" fill="#b45309" stroke="#b45309" stroke-width="1.5"/>
+<text x="98" y="408" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">3V3</text>
+<text x="132" y="408" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">GND</text>
+<rect x="166" y="393" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="186" y="408" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<rect x="30" y="438" width="270" height="140" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="44" y="462" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Battery voltage divider</text>
+<text x="44" y="501" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">3S battery +</text>
+<polyline points="130,496 165,496" fill="none" stroke="#c1121f" stroke-width="3"/>
+<rect x="165" y="488" width="56" height="16" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="193" y="482" font-size="12" text-anchor="middle" fill="#14213d" font-weight="400">10 kΩ</text>
+<polyline points="221,496 490,496" fill="none" stroke="#c1121f" stroke-width="3"/>
+<circle cx="490" cy="496" r="5" fill="#c1121f"/>
+<text x="504" y="501" font-size="14" text-anchor="start" fill="#fff" font-weight="700">PA1</text>
+<circle cx="255" cy="496" r="5" fill="#c1121f"/>
+<polyline points="255,496 255,512" fill="none" stroke="#222" stroke-width="3"/>
+<rect x="247" y="512" width="16" height="28" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="240" y="531" font-size="12" text-anchor="end" fill="#14213d" font-weight="400">1 kΩ</text>
+<polyline points="255,540 255,552" fill="none" stroke="#222" stroke-width="3"/>
+<rect x="233" y="550" width="44" height="22" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="255" y="566" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<rect x="860" y="80" width="310" height="192" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="874" y="261" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">VCC</text>
+<rect x="908" y="246" width="40" height="20" rx="5" fill="#b45309" stroke="#b45309" stroke-width="1.5"/>
+<text x="928" y="261" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">3V3</text>
+<text x="962" y="261" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">GND</text>
+<rect x="996" y="246" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="1016" y="261" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<text x="874" y="104" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">MPU9250 / MPU6500 IMU (SPI)</text>
+<polyline points="710,130 860,130" fill="none" stroke="#b45309" stroke-width="3"/>
+<circle cx="860" cy="130" r="5" fill="#b45309"/>
+<circle cx="710" cy="130" r="5" fill="#b45309"/>
+<text x="696" y="135" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PA4</text>
+<text x="874" y="135" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">CS</text>
+<polyline points="710,160 860,160" fill="none" stroke="#0f8b8d" stroke-width="3"/>
+<circle cx="860" cy="160" r="5" fill="#0f8b8d"/>
+<circle cx="710" cy="160" r="5" fill="#0f8b8d"/>
+<text x="696" y="165" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PA5</text>
+<text x="874" y="165" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">SCK</text>
+<polyline points="710,190 860,190" fill="none" stroke="#15803d" stroke-width="3"/>
+<circle cx="860" cy="190" r="5" fill="#15803d"/>
+<circle cx="710" cy="190" r="5" fill="#15803d"/>
+<text x="696" y="195" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PA6</text>
+<text x="874" y="195" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">MISO</text>
+<polyline points="710,220 860,220" fill="none" stroke="#6d28d9" stroke-width="3"/>
+<circle cx="860" cy="220" r="5" fill="#6d28d9"/>
+<circle cx="710" cy="220" r="5" fill="#6d28d9"/>
+<text x="696" y="225" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PA7</text>
+<text x="874" y="225" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">MOSI</text>
+<rect x="860" y="282" width="310" height="182" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="874" y="453" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">Signal ground (each ESC)</text>
+<rect x="1050" y="438" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="1070" y="453" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<text x="874" y="306" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">ESC signal wires (standard PWM only)</text>
+<polyline points="710,330 860,330" fill="none" stroke="#c1121f" stroke-width="3"/>
+<circle cx="860" cy="330" r="5" fill="#c1121f"/>
+<circle cx="710" cy="330" r="5" fill="#c1121f"/>
+<text x="696" y="335" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PB0</text>
+<text x="874" y="335" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">M1 rear right</text>
+<polyline points="710,359 860,359" fill="none" stroke="#1d4ed8" stroke-width="3"/>
+<circle cx="860" cy="359" r="5" fill="#1d4ed8"/>
+<circle cx="710" cy="359" r="5" fill="#1d4ed8"/>
+<text x="696" y="364" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PB1</text>
+<text x="874" y="364" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">M2 front right</text>
+<polyline points="710,388 860,388" fill="none" stroke="#15803d" stroke-width="3"/>
+<circle cx="860" cy="388" r="5" fill="#15803d"/>
+<circle cx="710" cy="388" r="5" fill="#15803d"/>
+<text x="696" y="393" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PB6</text>
+<text x="874" y="393" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">M3 rear left</text>
+<polyline points="710,417 860,417" fill="none" stroke="#b45309" stroke-width="3"/>
+<circle cx="860" cy="417" r="5" fill="#b45309"/>
+<circle cx="710" cy="417" r="5" fill="#b45309"/>
+<text x="696" y="422" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PB7</text>
+<text x="874" y="422" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">M4 front left</text>
+<rect x="860" y="474" width="310" height="116" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="874" y="498" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Buzzer driver</text>
+<text x="874" y="578" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">Buzzer +</text>
+<rect x="934" y="563" width="40" height="20" rx="5" fill="#c1121f" stroke="#c1121f" stroke-width="1.5"/>
+<text x="954" y="578" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<text x="994" y="578" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">Emitter</text>
+<rect x="1046" y="563" width="40" height="20" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="1066" y="578" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<polyline points="710,520 860,520" fill="none" stroke="#0f8b8d" stroke-width="3"/>
+<circle cx="860" cy="520" r="5" fill="#0f8b8d"/>
+<circle cx="710" cy="520" r="5" fill="#0f8b8d"/>
+<text x="696" y="525" font-size="14" text-anchor="end" fill="#fff" font-weight="700">PA15</text>
+<text x="874" y="525" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">1 kΩ to NPN transistor base</text>
+<text x="874" y="546" font-size="13" text-anchor="start" fill="#14213d" font-weight="400">10 kΩ pull-down on the signal</text>
+<rect x="30" y="600" width="540" height="250" rx="10" fill="#fafbfd" stroke="#33415c" stroke-width="1.5"/>
+<text x="44" y="626" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Motor layout, seen from above</text>
+<text x="300" y="640" font-size="14" text-anchor="middle" fill="#14213d" font-weight="700">▲ FRONT</text>
+<polyline points="190,675 410,805" fill="none" stroke="#8b98ab" stroke-width="3"/>
+<polyline points="410,675 190,805" fill="none" stroke="#8b98ab" stroke-width="3"/>
+<rect x="272" y="720" width="56" height="40" rx="6" fill="#1b2233" stroke="#33415c" stroke-width="1.5"/>
+<text x="300" y="745" font-size="14" text-anchor="middle" fill="#fff" font-weight="700">FC</text>
+<circle cx="190" cy="675" r="32" fill="#fff" stroke="#b45309" stroke-width="4"/>
+<text x="190" y="674" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">M4</text>
+<text x="190" y="692" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">CW</text>
+<circle cx="410" cy="675" r="32" fill="#fff" stroke="#1d4ed8" stroke-width="4"/>
+<text x="410" y="674" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">M2</text>
+<text x="410" y="692" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">CCW</text>
+<circle cx="190" cy="805" r="32" fill="#fff" stroke="#15803d" stroke-width="4"/>
+<text x="190" y="804" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">M3</text>
+<text x="190" y="822" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">CCW</text>
+<circle cx="410" cy="805" r="32" fill="#fff" stroke="#c1121f" stroke-width="4"/>
+<text x="410" y="804" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">M1</text>
+<text x="410" y="822" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">CW</text>
+<rect x="600" y="600" width="570" height="250" rx="10" fill="#fafbfd" stroke="#33415c" stroke-width="1.5"/>
+<text x="616" y="626" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Before you connect anything</text>
+<text x="616" y="656" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• All grounds must be joined: battery, ESCs, BEC, Black Pill and every module.</text>
+<text x="616" y="683" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• Same-name tags (5V, 3V3, GND) are joined. See the power wiring diagram.</text>
+<text x="616" y="710" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• Never power the board from USB and the BEC at the same time unless you</text>
+<text x="616" y="737" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">  have confirmed its power-OR diode.</text>
+<text x="616" y="764" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• Leave unconnected: PA0, PA2, PA8, PB3, PB4, PB5, PB10, PB13, PB14, PB15.</text>
+<text x="616" y="791" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• PA13 and PA14 stay free for SWD.</text>
+<text x="616" y="818" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">• Props stay off until checklist step 11.</text></svg>

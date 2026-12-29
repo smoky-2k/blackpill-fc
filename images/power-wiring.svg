@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 1200 840" font-family="Arial, Helvetica, sans-serif"><rect width="1200" height="840" fill="#fff"/><text x="600" y="34" font-size="24" text-anchor="middle" fill="#14213d" font-weight="700">FCF411QUAD power wiring (VCC and GND)</text>
+<text x="600" y="58" font-size="14" text-anchor="middle" fill="#47566f" font-weight="400">A dot means wires are joined. Lines that cross without a dot are not connected.</text>
+<rect x="30" y="85" width="170" height="150" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="115" y="150" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">3S LiPo battery</text>
+<text x="115" y="172" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">11.1 V (12.6 V full)</text>
+<rect x="290" y="85" width="180" height="150" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="380" y="150" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">Power distribution</text>
+<text x="380" y="172" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">board</text>
+<rect x="560" y="150" width="190" height="85" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="655" y="183" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">5 V BEC</text>
+<text x="655" y="203" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">4.8 to 5.2 V</text>
+<rect x="880" y="85" width="290" height="150" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<text x="1025" y="130" font-size="16" text-anchor="middle" fill="#14213d" font-weight="700">4 x ESC (M1 to M4)</text>
+<text x="1025" y="154" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">Thick battery wires to every ESC</text>
+<text x="1025" y="174" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">3 motor wires from each ESC</text>
+<polyline points="200,115 290,115" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+<circle cx="200" cy="115" r="5" fill="#7f1d1d"/>
+<circle cx="290" cy="115" r="5" fill="#7f1d1d"/>
+<text x="245.0" y="106" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">BAT +</text>
+<polyline points="200,210 290,210" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="200" cy="210" r="5" fill="#222"/>
+<circle cx="290" cy="210" r="5" fill="#222"/>
+<text x="245.0" y="201" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">BAT −</text>
+<polyline points="470,105 880,105" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+<circle cx="470" cy="105" r="5" fill="#7f1d1d"/>
+<circle cx="880" cy="105" r="5" fill="#7f1d1d"/>
+<text x="675.0" y="96" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">BAT +</text>
+<polyline points="470,130 880,130" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="470" cy="130" r="5" fill="#222"/>
+<circle cx="880" cy="130" r="5" fill="#222"/>
+<text x="800" y="147" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">BAT −</text>
+<polyline points="470,175 560,175" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+<circle cx="470" cy="175" r="5" fill="#7f1d1d"/>
+<circle cx="560" cy="175" r="5" fill="#7f1d1d"/>
+<polyline points="470,215 560,215" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="470" cy="215" r="5" fill="#222"/>
+<circle cx="560" cy="215" r="5" fill="#222"/>
+<text x="515" y="168" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">+</text>
+<text x="515" y="208" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">−</text>
+<polyline points="80,300 600,300" fill="none" stroke="#c1121f" stroke-width="3"/>
+<polyline points="690,300 1080,300" fill="none" stroke="#d97706" stroke-width="3"/>
+<polyline points="145,345 1145,345" fill="none" stroke="#222" stroke-width="3"/>
+<text x="80" y="288" font-size="14" text-anchor="start" fill="#c1121f" font-weight="700">5 V rail</text>
+<text x="1080" y="288" font-size="14" text-anchor="end" fill="#b45309" font-weight="700">3.3 V rail</text>
+<text x="155" y="335" font-size="14" text-anchor="start" fill="#14213d" font-weight="700">GND rail</text>
+<polyline points="600,235 600,300" fill="none" stroke="#c1121f" stroke-width="3"/>
+<circle cx="600" cy="235" r="5" fill="#c1121f"/>
+<circle cx="600" cy="300" r="5" fill="#c1121f"/>
+<text x="590" y="258" font-size="13" text-anchor="end" fill="#14213d" font-weight="700">5V</text>
+<polyline points="710,235 710,345" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="710" cy="235" r="5" fill="#222"/>
+<circle cx="710" cy="345" r="5" fill="#222"/>
+<text x="720" y="258" font-size="13" text-anchor="start" fill="#14213d" font-weight="700">GND</text>
+<rect x="30" y="420" width="155" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="80,300 80,420" fill="none" stroke="#c1121f" stroke-width="3"/>
+<polyline points="145,345 145,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="80" cy="300" r="5" fill="#c1121f"/>
+<circle cx="80" cy="420" r="5" fill="#c1121f"/>
+<circle cx="145" cy="345" r="5" fill="#222"/>
+<circle cx="145" cy="420" r="5" fill="#222"/>
+<text x="80" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">+</text>
+<text x="145" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="107.5" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">Receiver</text>
+<text x="107.5" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">FS-iA6B</text>
+<rect x="200" y="420" width="155" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="245,300 245,420" fill="none" stroke="#c1121f" stroke-width="3"/>
+<polyline points="315,345 315,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="245" cy="300" r="5" fill="#c1121f"/>
+<circle cx="245" cy="420" r="5" fill="#c1121f"/>
+<circle cx="315" cy="345" r="5" fill="#222"/>
+<circle cx="315" cy="420" r="5" fill="#222"/>
+<text x="245" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">VCC</text>
+<text x="315" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="277.5" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">GPS</text>
+<text x="277.5" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">NEO-6M</text>
+<rect x="370" y="420" width="155" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="415,300 415,420" fill="none" stroke="#c1121f" stroke-width="3"/>
+<polyline points="485,345 485,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="415" cy="300" r="5" fill="#c1121f"/>
+<circle cx="415" cy="420" r="5" fill="#c1121f"/>
+<circle cx="485" cy="345" r="5" fill="#222"/>
+<circle cx="485" cy="420" r="5" fill="#222"/>
+<text x="415" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">+</text>
+<text x="485" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="447.5" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">Buzzer</text>
+<text x="447.5" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">+ to 5 V, see below</text>
+<rect x="545" y="420" width="180" height="100" rx="10" fill="#1b2233" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="580,300 580,420" fill="none" stroke="#c1121f" stroke-width="3"/>
+<circle cx="580" cy="300" r="5" fill="#c1121f"/>
+<circle cx="580" cy="420" r="5" fill="#c1121f"/>
+<text x="580" y="440" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<polyline points="635,345 635,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="635" cy="345" r="5" fill="#222"/>
+<circle cx="635" cy="420" r="5" fill="#8b98ab"/>
+<text x="635" y="440" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<polyline points="690,300 690,420" fill="none" stroke="#d97706" stroke-width="3"/>
+<circle cx="690" cy="300" r="5" fill="#d97706"/>
+<circle cx="690" cy="420" r="5" fill="#d97706"/>
+<text x="690" y="440" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">3V3</text>
+<text x="635" y="475" font-size="15" text-anchor="middle" fill="#fff" font-weight="700">Black Pill</text>
+<text x="635" y="497" font-size="12" text-anchor="middle" fill="#cbd5e1" font-weight="400">makes 3.3 V from 5 V</text>
+<rect x="745" y="420" width="130" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="780,300 780,420" fill="none" stroke="#d97706" stroke-width="3"/>
+<polyline points="840,345 840,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="780" cy="300" r="5" fill="#d97706"/>
+<circle cx="780" cy="420" r="5" fill="#d97706"/>
+<circle cx="840" cy="345" r="5" fill="#222"/>
+<circle cx="840" cy="420" r="5" fill="#222"/>
+<text x="780" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">VCC</text>
+<text x="840" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="810.0" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">IMU</text>
+<text x="810.0" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">MPU9250 / 6500</text>
+<rect x="893" y="420" width="130" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="928,300 928,420" fill="none" stroke="#d97706" stroke-width="3"/>
+<polyline points="988,345 988,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="928" cy="300" r="5" fill="#d97706"/>
+<circle cx="928" cy="420" r="5" fill="#d97706"/>
+<circle cx="988" cy="345" r="5" fill="#222"/>
+<circle cx="988" cy="420" r="5" fill="#222"/>
+<text x="928" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">VCC</text>
+<text x="988" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="958.0" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">Compass</text>
+<text x="958.0" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">QMC5883P</text>
+<rect x="1040" y="420" width="130" height="100" rx="10" fill="#eef4ff" stroke="#33415c" stroke-width="1.5"/>
+<polyline points="1080,300 1080,420" fill="none" stroke="#d97706" stroke-width="3"/>
+<polyline points="1145,345 1145,420" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="1080" cy="300" r="5" fill="#d97706"/>
+<circle cx="1080" cy="420" r="5" fill="#d97706"/>
+<circle cx="1145" cy="345" r="5" fill="#222"/>
+<circle cx="1145" cy="420" r="5" fill="#222"/>
+<text x="1080" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">VCC</text>
+<text x="1145" y="440" font-size="13" text-anchor="middle" fill="#14213d" font-weight="700">GND</text>
+<text x="1105.0" y="475" font-size="15" text-anchor="middle" fill="#14213d" font-weight="700">Barometer</text>
+<text x="1105.0" y="497" font-size="12" text-anchor="middle" fill="#47566f" font-weight="400">BMP280</text>
+<rect x="30" y="550" width="560" height="270" rx="10" fill="#fafbfd" stroke="#33415c" stroke-width="1.5"/>
+<text x="46" y="578" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Buzzer driver and battery sensing</text>
+<rect x="50" y="615" width="46" height="22" rx="5" fill="#c1121f" stroke="#c1121f" stroke-width="1.5"/>
+<text x="73" y="631" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">5V</text>
+<polyline points="96,626 160,626 160,640" fill="none" stroke="#33415c" stroke-width="3"/>
+<rect x="125" y="640" width="70" height="30" rx="10" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="160" y="660" font-size="13" text-anchor="middle" fill="#14213d" font-weight="400">Buzzer</text>
+<polyline points="160,670 160,700" fill="none" stroke="#33415c" stroke-width="3"/>
+<circle cx="170" cy="722" r="25" fill="#fff" stroke="#33415c" stroke-width="2"/>
+<polyline points="160,700 180,713" fill="none" stroke="#33415c" stroke-width="3"/>
+<polyline points="180,704 180,740" fill="none" stroke="#33415c" stroke-width="3"/>
+<polyline points="180,731 160,744 160,765" fill="none" stroke="#33415c" stroke-width="3"/>
+<polygon points="160,744 171,743 165,734" fill="#33415c"/>
+<rect x="138" y="765" width="44" height="22" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="160" y="781" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<text x="136" y="727" font-size="13" text-anchor="end" fill="#14213d" font-weight="400">NPN</text>
+<polyline points="180,722 330,722" fill="none" stroke="#0f8b8d" stroke-width="3"/>
+<rect x="215" y="714" width="46" height="16" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="238" y="708" font-size="12" text-anchor="middle" fill="#14213d" font-weight="400">1 kΩ</text>
+<text x="336" y="727" font-size="14" text-anchor="start" fill="#14213d" font-weight="700">PA15</text>
+<circle cx="300" cy="722" r="5" fill="#0f8b8d"/>
+<polyline points="300,722 300,765" fill="none" stroke="#222" stroke-width="3"/>
+<rect x="292" y="730" width="16" height="26" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="314" y="748" font-size="12" text-anchor="start" fill="#14213d" font-weight="400">10 kΩ</text>
+<rect x="278" y="765" width="44" height="22" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="300" y="781" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<rect x="420" y="600" width="100" height="22" rx="5" fill="#7f1d1d" stroke="#7f1d1d" stroke-width="1.5"/>
+<text x="470" y="616" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">BAT +</text>
+<polyline points="470,622 470,700" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+<rect x="462" y="632" width="16" height="34" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="486" y="654" font-size="12" text-anchor="start" fill="#14213d" font-weight="400">10 kΩ</text>
+<circle cx="470" cy="690" r="5" fill="#7f1d1d"/>
+<polyline points="470,690 520,690" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+<text x="526" y="695" font-size="14" text-anchor="start" fill="#14213d" font-weight="700">PA1</text>
+<polyline points="470,690 470,765" fill="none" stroke="#222" stroke-width="3"/>
+<rect x="462" y="706" width="16" height="34" rx="2" fill="#fff" stroke="#33415c" stroke-width="1.5"/>
+<text x="486" y="728" font-size="12" text-anchor="start" fill="#14213d" font-weight="400">1 kΩ</text>
+<rect x="448" y="765" width="44" height="22" rx="5" fill="#222" stroke="#222" stroke-width="1.5"/>
+<text x="470" y="781" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">GND</text>
+<rect x="610" y="550" width="560" height="270" rx="10" fill="#fafbfd" stroke="#33415c" stroke-width="1.5"/>
+<text x="626" y="578" font-size="15" text-anchor="start" fill="#14213d" font-weight="700">Power rules</text>
+<text x="626" y="606" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">1. Check the 5 V rail with a multimeter before connecting the Black Pill.</text>
+<text x="626" y="632" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">2. Never connect the battery to a 5V, VCC or 3V3 pin.</text>
+<text x="626" y="658" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">3. BEC built into the ESCs? Use the red wire of ONE ESC only, and insulate</text>
+<text x="626" y="684" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">    the other three. Connect the ground wire of all four.</text>
+<text x="626" y="710" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">4. Need USB and battery together? First unplug the BEC 5 V wire from the</text>
+<text x="626" y="736" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">    5 V rail, and keep GND connected. USB then powers the board.</text>
+<text x="626" y="762" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">5. The 5 V and 3.3 V choices suit common breakout modules. If the label on</text>
+<text x="626" y="788" font-size="14" text-anchor="start" fill="#14213d" font-weight="400">    your module says something else, follow the label.</text></svg>

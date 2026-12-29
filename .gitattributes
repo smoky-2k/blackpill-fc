@@ -1,0 +1,4 @@
+# Keep these byte-for-byte: changed line endings would break the checksum or the patch
+*.hex    -text
+*.sha256 -text
+*.patch  -text

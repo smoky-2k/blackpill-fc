@@ -1,0 +1,1 @@
+target_stm32f411xe(FCF411QUAD HSE_MHZ 25)

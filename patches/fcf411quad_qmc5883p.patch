@@ -1,0 +1,2183 @@
+diff --git a/src/main/CMakeLists.txt b/src/main/CMakeLists.txt
+index 7f076b5e2..2a1c70c99 100755
+--- a/src/main/CMakeLists.txt
++++ b/src/main/CMakeLists.txt
+@@ -149,6 +149,8 @@ main_sources(COMMON_SRC
+     drivers/compass/compass_mpu9250.h
+     drivers/compass/compass_qmc5883l.c
+     drivers/compass/compass_qmc5883l.h
++    drivers/compass/compass_qmc5883p.c
++    drivers/compass/compass_qmc5883p.h
+     drivers/compass/compass_rm3100.c
+     drivers/compass/compass_rm3100.h
+     drivers/compass/compass_vcm5883.c
+diff --git a/src/main/drivers/bus.h b/src/main/drivers/bus.h
+index eca213b72..738085990 100644
+--- a/src/main/drivers/bus.h
++++ b/src/main/drivers/bus.h
+@@ -107,6 +107,7 @@ typedef enum {
+     DEVHW_IST8310_1,
+     DEVHW_IST8308,
+     DEVHW_QMC5883,
++    DEVHW_QMC5883P,
+     DEVHW_MAG3110,
+     DEVHW_LIS3MDL,
+     DEVHW_RM3100,
+diff --git a/src/main/drivers/compass/compass_qmc5883p.c b/src/main/drivers/compass/compass_qmc5883p.c
+new file mode 100644
+index 000000000..e5c21afb7
+--- /dev/null
++++ b/src/main/drivers/compass/compass_qmc5883p.c
+@@ -0,0 +1,203 @@
++/*
++ * This file is part of INAV Project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
++ * You can obtain one at http://mozilla.org/MPL/2.0/.
++ *
++ * Alternatively, the contents of this file may be used under the terms
++ * of the GNU General Public License Version 3, as described below:
++ *
++ * This file is free software: you may copy, redistribute and/or modify
++ * it under the terms of the GNU General Public License as published by the
++ * Free Software Foundation, either version 3 of the License, or (at your
++ * option) any later version.
++ *
++ * This file is distributed in the hope that it will be useful, but
++ * WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
++ * Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see http://www.gnu.org/licenses/.
++ */
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#include <math.h>
++
++#include "platform.h"
++
++#ifdef USE_MAG_QMC5883P
++
++#include "build/build_config.h"
++
++#include "common/axis.h"
++#include "common/maths.h"
++#include "common/utils.h"
++
++#include "drivers/time.h"
++#include "drivers/bus_i2c.h"
++
++#include "sensors/boardalignment.h"
++#include "sensors/sensors.h"
++
++#include "drivers/sensor.h"
++#include "drivers/compass/compass.h"
++
++#include "drivers/compass/compass_qmc5883p.h"
++
++#define QMC5883P_MAG_I2C_ADDRESS     0x2C
++
++#define QMC5883P_REG_ID 0x00
++#define QMC5883P_ID_VAL 0x80
++
++#define QMC5883P_REG_DATA_OUTPUT_X 0x01
++#define QMC5883P_DATA_BYTES 6
++
++#define QMC5883P_REG_CONF1 0x0A
++
++#define QMC5883P_CONF1_MODE_SUSPEND    0x00
++#define QMC5883P_CONF1_MODE_NORMAL     0x01
++#define QMC5883P_CONF1_MODE_SINGLE     0x02
++#define QMC5883P_CONF1_MODE_CONTINUOUS 0x03
++
++#define QMC5883P_CONF1_ODR_10HZ  (0x00 << 2)
++#define QMC5883P_CONF1_ODR_50HZ  (0x01 << 2)
++#define QMC5883P_CONF1_ODR_100HZ (0x02 << 2)
++#define QMC5883P_CONF1_ODR_200HZ (0x03 << 2)
++
++#define QMC5883P_CONF1_OSR1_8 (0x00 << 4)
++#define QMC5883P_CONF1_OSR1_4 (0x01 << 4)
++#define QMC5883P_CONF1_OSR1_2 (0x02 << 4)
++#define QMC5883P_CONF1_OSR1_1 (0x03 << 4)
++
++#define QMC5883P_CONF1_OSR2_1 (0x00 << 6)
++#define QMC5883P_CONF1_OSR2_2 (0x01 << 6)
++#define QMC5883P_CONF1_OSR2_4 (0x02 << 6)
++#define QMC5883P_CONF1_OSR2_8 (0x03 << 6)
++
++
++#define QMC5883P_REG_CONF2 0x0B
++
++#define QMC5883P_CONF2_SET_RESET_ON     0x00
++#define QMC5883P_CONF2_SET_ON_RESET_OFF 0x01
++#define QMC5883P_CONF2_SET_RESET_OFF    0x02
++
++#define QMC5883P_CONF2_RNG_30G (0x00 << 2)
++#define QMC5883P_CONF2_RNG_12G (0x01 << 2)
++#define QMC5883P_CONF2_RNG_8G  (0x02 << 2)
++#define QMC5883P_CONF2_RNG_2G  (0x03 << 2)
++
++#define QMC5883P_CONF2_SELF_TEST 0x40
++
++#define QMC5883P_CONF2_RESET 0x80
++
++
++#define QMC5883P_REG_STATUS 0x09
++#define QMC5883P_STATUS_DRDY_MASK 0x01
++#define QMC5883P_STATUS_OVFL_MASK 0x02
++
++// This register has no definition in the datasheet and only mentioned in an example
++#define QMC5883P_REG_DATA_SIGN 0x29
++#define QMC5883P_DATA_SIGN_MAGIC_VALUE 0x06
++
++static bool qmc5883pInit(magDev_t * mag)
++{
++    bool ack = true;
++
++    ack = ack && busWrite(mag->busDev, QMC5883P_REG_CONF2, QMC5883P_CONF2_RESET);
++
++    delay(30);
++
++    ack = ack && busWrite(mag->busDev, QMC5883P_REG_DATA_SIGN, QMC5883P_DATA_SIGN_MAGIC_VALUE);
++    ack = ack && busWrite(mag->busDev, QMC5883P_REG_CONF2, QMC5883P_CONF2_RNG_8G);
++    ack = ack && busWrite(mag->busDev,
++                          QMC5883P_REG_CONF1,
++                          QMC5883P_CONF1_MODE_CONTINUOUS |
++                          QMC5883P_CONF1_ODR_200HZ       |
++                          QMC5883P_CONF1_OSR1_8          |
++                          QMC5883P_CONF1_OSR2_8);
++
++    return ack;
++}
++
++static bool qmc5883pRead(magDev_t * mag)
++{
++    uint8_t status;
++    uint8_t buf[QMC5883P_DATA_BYTES];
++
++    // set magData to zero for case of failed read
++    mag->magADCRaw[X] = 0;
++    mag->magADCRaw[Y] = 0;
++    mag->magADCRaw[Z] = 0;
++
++    bool ack = busRead(mag->busDev, QMC5883P_REG_STATUS, &status);
++    if (!ack || (status & QMC5883P_STATUS_DRDY_MASK) == 0) {
++        return false;
++    }
++
++    ack = busReadBuf(mag->busDev, QMC5883P_REG_DATA_OUTPUT_X, buf, QMC5883P_DATA_BYTES);
++    if (!ack) {
++        return false;
++    }
++
++    /*
++    Initially, this sensor provided the data like this:
++    mag->magADCRaw[X] = (int16_t)(buf[1] << 8 | buf[0]);
++    mag->magADCRaw[Y] = (int16_t)(buf[3] << 8 | buf[2]);
++    mag->magADCRaw[Z] = (int16_t)(buf[5] << 8 | buf[4]);
++
++    But QMC5883P has a different reference point and axis directions, compared to QMC5883L.
++    As QMC5883P is designed to be a drop-in replacement for QMC5883L, apply alignment at
++    readout to obtain the same readings in the same position. In particular, it does
++    the same transformation to the data, as the CW270_DEG_FLIP option:
++        dest[X] = -y;
++        dest[Y] = -x;
++        dest[Z] = -z;
++    */
++    mag->magADCRaw[X] = -(int16_t)(buf[3] << 8 | buf[2]);
++    mag->magADCRaw[Y] = -(int16_t)(buf[1] << 8 | buf[0]);
++    mag->magADCRaw[Z] = -(int16_t)(buf[5] << 8 | buf[4]);
++
++    return true;
++}
++
++#define DETECTION_MAX_RETRY_COUNT   5
++static bool deviceDetect(magDev_t * mag)
++{
++    for (int retryCount = 0; retryCount < DETECTION_MAX_RETRY_COUNT; retryCount++) {
++        // Must write reset first  - don't care about the result
++        busWrite(mag->busDev, QMC5883P_REG_CONF2, QMC5883P_CONF2_RESET);
++        delay(30);
++
++        uint8_t sig = 0;
++        bool ack = busRead(mag->busDev, QMC5883P_REG_ID, &sig);
++
++        if (ack && sig == QMC5883P_ID_VAL) {
++            return true;
++        }
++    }
++
++    return false;
++}
++
++bool qmc5883pDetect(magDev_t * mag)
++{
++    mag->busDev = busDeviceInit(BUSTYPE_ANY, DEVHW_QMC5883P, mag->magSensorToUse, OWNER_COMPASS);
++    if (mag->busDev == NULL) {
++        return false;
++    }
++
++    if (!deviceDetect(mag)) {
++        busDeviceDeInit(mag->busDev);
++        return false;
++    }
++
++    mag->init = qmc5883pInit;
++    mag->read = qmc5883pRead;
++
++    return true;
++}
++#endif
+diff --git a/src/main/drivers/compass/compass_qmc5883p.h b/src/main/drivers/compass/compass_qmc5883p.h
+new file mode 100644
+index 000000000..9f20c183c
+--- /dev/null
++++ b/src/main/drivers/compass/compass_qmc5883p.h
+@@ -0,0 +1,27 @@
++/*
++ * This file is part of INAV Project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
++ * You can obtain one at http://mozilla.org/MPL/2.0/.
++ *
++ * Alternatively, the contents of this file may be used under the terms
++ * of the GNU General Public License Version 3, as described below:
++ *
++ * This file is free software: you may copy, redistribute and/or modify
++ * it under the terms of the GNU General Public License as published by the
++ * Free Software Foundation, either version 3 of the License, or (at your
++ * option) any later version.
++ *
++ * This file is distributed in the hope that it will be useful, but
++ * WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
++ * Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see http://www.gnu.org/licenses/.
++ */
++
++#pragma once
++
++bool qmc5883pDetect(magDev_t *mag);
+diff --git a/src/main/fc/settings.yaml b/src/main/fc/settings.yaml
+index de413d456..cc94a776b 100644
+--- a/src/main/fc/settings.yaml
++++ b/src/main/fc/settings.yaml
+@@ -10,7 +10,7 @@ tables:
+     values: ["NONE", "SRF10", "VL53L0X", "MSP", "BENEWAKE", "VL53L1X", "US42", "TOF10120_I2C", "FAKE"]
+     enum: rangefinderType_e
+   - name: mag_hardware
+-    values: ["NONE", "AUTO", "HMC5883", "AK8975", "MAG3110", "AK8963", "IST8310", "QMC5883", "MPU9250", "IST8308", "LIS3MDL", "MSP", "RM3100", "VCM5883", "MLX90393", "FAKE"]
++    values: ["NONE", "AUTO", "HMC5883", "AK8975", "MAG3110", "AK8963", "IST8310", "QMC5883", "MPU9250", "IST8308", "LIS3MDL", "MSP", "RM3100", "VCM5883", "MLX90393", "FAKE", "QMC5883P"]
+     enum: magSensor_e
+   - name: opflow_hardware
+     values: ["NONE", "CXOF", "MSP", "FAKE"]
+diff --git a/src/main/sensors/compass.c b/src/main/sensors/compass.c
+index 02a9df69c..4e87b9441 100644
+--- a/src/main/sensors/compass.c
++++ b/src/main/sensors/compass.c
+@@ -38,6 +38,7 @@
+ #include "drivers/compass/compass_ist8310.h"
+ #include "drivers/compass/compass_ist8308.h"
+ #include "drivers/compass/compass_qmc5883l.h"
++#include "drivers/compass/compass_qmc5883p.h"
+ #include "drivers/compass/compass_mpu9250.h"
+ #include "drivers/compass/compass_lis3mdl.h"
+ #include "drivers/compass/compass_rm3100.h"
+@@ -107,6 +108,19 @@ bool compassDetect(magDev_t *dev, magSensor_e magHardwareToUse)
+         }
+         FALLTHROUGH;
+ 
++    case MAG_QMC5883P:
++#ifdef USE_MAG_QMC5883P
++        if (qmc5883pDetect(dev)) {
++            magHardware = MAG_QMC5883P;
++            break;
++        }
++#endif
++        /* If we are asked for a specific sensor - break out, otherwise - fall through and continue */
++        if (magHardwareToUse != MAG_AUTODETECT) {
++            break;
++        }
++        FALLTHROUGH;
++
+     case MAG_HMC5883:
+ #ifdef USE_MAG_HMC5883
+         if (hmc5883lDetect(dev)) {
+diff --git a/src/main/sensors/compass.h b/src/main/sensors/compass.h
+index c6dd78f7d..646cba67e 100644
+--- a/src/main/sensors/compass.h
++++ b/src/main/sensors/compass.h
+@@ -44,7 +44,8 @@ typedef enum {
+     MAG_VCM5883,
+     MAG_MLX90393,
+     MAG_FAKE,
+-    MAG_MAX = MAG_FAKE
++    MAG_QMC5883P,   // backport of upstream PR #10994, appended to keep 7.1.2 values stable
++    MAG_MAX = MAG_QMC5883P
+ } magSensor_e;
+ 
+ typedef struct mag_s {
+diff --git a/src/main/target/FCF411QUAD/CMakeLists.txt b/src/main/target/FCF411QUAD/CMakeLists.txt
+new file mode 100644
+index 000000000..6ac0bea1d
+--- /dev/null
++++ b/src/main/target/FCF411QUAD/CMakeLists.txt
+@@ -0,0 +1 @@
++target_stm32f411xe(FCF411QUAD HSE_MHZ 25)
+diff --git a/src/main/target/FCF411QUAD/config.c b/src/main/target/FCF411QUAD/config.c
+new file mode 100644
+index 000000000..e5b33376e
+--- /dev/null
++++ b/src/main/target/FCF411QUAD/config.c
+@@ -0,0 +1,16 @@
++/* This file is part of INAV. Licensed under GPLv3 or later. */
++#include <stdint.h>
++#include "platform.h"
++
++#include "drivers/pwm_mapping.h"
++#include "flight/mixer.h"
++#include "io/serial.h"
++
++void targetConfiguration(void)
++{
++    serialConfigMutable()->portConfigs[findSerialPortIndexByIdentifier(SERIAL_PORT_USART1)].functionMask = FUNCTION_GPS;
++
++    // Bring-up protocol. Move to DSHOT300 only if the ESCs support it.
++    motorConfigMutable()->motorPwmProtocol = PWM_TYPE_STANDARD;
++    motorConfigMutable()->motorPwmRate = 400;
++}
+diff --git a/src/main/target/FCF411QUAD/target.c b/src/main/target/FCF411QUAD/target.c
+new file mode 100644
+index 000000000..7b21c2919
+--- /dev/null
++++ b/src/main/target/FCF411QUAD/target.c
+@@ -0,0 +1,16 @@
++/* This file is part of INAV. Licensed under GPLv3 or later. */
++#include <stdbool.h>
++#include <platform.h>
++#include "drivers/bus.h"
++#include "drivers/io.h"
++#include "drivers/pwm_mapping.h"
++#include "drivers/timer.h"
++
++timerHardware_t timerHardware[] = {
++    DEF_TIM(TIM3, CH3, PB0, TIM_USE_OUTPUT_AUTO, 0, 0), // M1  DMA1 S7 Ch5
++    DEF_TIM(TIM3, CH4, PB1, TIM_USE_OUTPUT_AUTO, 0, 0), // M2  DMA1 S2 Ch5
++    DEF_TIM(TIM4, CH1, PB6, TIM_USE_OUTPUT_AUTO, 0, 0), // M3  DMA1 S0 Ch2
++    DEF_TIM(TIM4, CH2, PB7, TIM_USE_OUTPUT_AUTO, 0, 0), // M4  DMA1 S3 Ch2
++};
++
++const int timerHardwareCount = sizeof(timerHardware) / sizeof(timerHardware[0]);
+diff --git a/src/main/target/FCF411QUAD/target.h b/src/main/target/FCF411QUAD/target.h
+new file mode 100644
+index 000000000..fa2961080
+--- /dev/null
++++ b/src/main/target/FCF411QUAD/target.h
+@@ -0,0 +1,86 @@
++/* This file is part of INAV. Licensed under GPLv3 or later. */
++#pragma once
++
++#define TARGET_BOARD_IDENTIFIER "FC4Q"
++#define USBD_PRODUCT_STRING     "FCF411QUAD"
++
++// *************** Indicators ***********************
++#define LED0                    PC13    // on-board LED, active low
++#define BEEPER                  PA15    // 1k -> NPN base, 10k pull-down
++#define BEEPER_INVERTED                 // output HIGH = buzzer on
++
++// *************** SPI1: IMU only *******************
++#define USE_SPI
++#define USE_SPI_DEVICE_1
++#define SPI1_SCK_PIN            PA5
++#define SPI1_MISO_PIN           PA6
++#define SPI1_MOSI_PIN           PA7
++
++#define USE_IMU_MPU9250                 // WHO_AM_I 0x71 or 0x73
++#define IMU_MPU9250_ALIGN       CW0_DEG
++#define MPU9250_CS_PIN          PA4
++#define MPU9250_SPI_BUS         BUS_SPI1
++
++#define USE_IMU_MPU6500                 // WHO_AM_I 0x70 (common clone)
++#define IMU_MPU6500_ALIGN       CW0_DEG
++#define MPU6500_CS_PIN          PA4
++#define MPU6500_SPI_BUS         BUS_SPI1
++
++// *************** I2C1: mag + baro *****************
++#define USE_I2C
++#define USE_I2C_DEVICE_1
++#define I2C1_SCL                PB8
++#define I2C1_SDA                PB9
++#define DEFAULT_I2C_BUS         BUS_I2C1
++
++#define USE_BARO
++#define BARO_I2C_BUS            BUS_I2C1
++#define USE_BARO_BMP280
++
++#define USE_MAG
++#define MAG_I2C_BUS             BUS_I2C1
++#define USE_MAG_HMC5883                 // 0x1E
++#define USE_MAG_QMC5883                 // 0x0D (common clone)
++#define USE_MAG_QMC5883P                // 0x2C (QMC5883P, backported driver)
++
++#define TEMPERATURE_I2C_BUS     BUS_I2C1
++#define PITOT_I2C_BUS           BUS_I2C1
++#define RANGEFINDER_I2C_BUS     BUS_I2C1
++
++// *************** Serial ports *********************
++#define USE_VCP                         // no VBUS sensing: PA9 is GPS TX
++
++#define USE_UART1                       // NEO-6M GPS
++#define UART1_TX_PIN            PA9
++#define UART1_RX_PIN            PA10
++
++#define USE_UART2                       // FlySky iBUS, receive only
++#define UART2_TX_PIN            PA2     // reserved, leave unconnected
++#define UART2_RX_PIN            PA3
++
++#define SERIAL_PORT_COUNT       3       // VCP, UART1, UART2
++
++#define DEFAULT_RX_TYPE         RX_TYPE_SERIAL
++#define SERIALRX_PROVIDER       SERIALRX_IBUS
++#define SERIALRX_UART           SERIAL_PORT_USART2
++
++// *************** ADC ******************************
++#define USE_ADC
++#define ADC_INSTANCE            ADC1
++#define ADC1_DMA_STREAM         DMA2_Stream4
++#define ADC_CHANNEL_1_PIN       PA1
++#define VBAT_ADC_CHANNEL        ADC_CHN_1
++#define VBAT_SCALE_DEFAULT      1100    // 10k / 1k divider = 11:1
++
++// *************** Features / outputs ***************
++#define DEFAULT_FEATURES        (FEATURE_TX_PROF_SEL | FEATURE_VBAT | FEATURE_GPS)
++
++#define USE_DSHOT
++#define USE_SERIAL_4WAY_BLHELI_INTERFACE
++
++#define TARGET_IO_PORTA         0xffff
++#define TARGET_IO_PORTB         0xffff
++#define TARGET_IO_PORTC         0xffff
++#define TARGET_IO_PORTD         (BIT(2))
++
++#define MAX_PWM_OUTPUT_PORTS    4
+diff --git a/src/main/target/common_hardware.c b/src/main/target/common_hardware.c
+index 76ffbf194..8ebf86541 100755
+--- a/src/main/target/common_hardware.c
++++ b/src/main/target/common_hardware.c
+@@ -192,6 +192,13 @@
+     BUSDEV_REGISTER_I2C(busdev_qmc5883,     DEVHW_QMC5883,      QMC5883_I2C_BUS,    0x0D,               NONE,           DEVFLAGS_NONE,  0);
+ #endif
+ 
++#if defined(USE_MAG_QMC5883P)
++    #if !defined(QMC5883P_I2C_BUS)
++        #define QMC5883P_I2C_BUS MAG_I2C_BUS
++    #endif
++    BUSDEV_REGISTER_I2C(busdev_qmc5883p,     DEVHW_QMC5883P,      QMC5883P_I2C_BUS,    0x2C,               NONE,           DEVFLAGS_NONE,  0);
++#endif
++
+ #if defined(USE_MAG_AK8963)
+     #if defined(AK8963_SPI_BUS)
+     BUSDEV_REGISTER_SPI(busdev_ak8963,      DEVHW_AK8963,       AK8963_SPI_BUS,     AK8963_CS_PIN,      NONE,           DEVFLAGS_NONE,  0);
+diff --git a/tools/fcf411quad/cli_stage_a.txt b/tools/fcf411quad/cli_stage_a.txt
+new file mode 100644
+index 000000000..842bc6378
+--- /dev/null
++++ b/tools/fcf411quad/cli_stage_a.txt
+@@ -0,0 +1,36 @@
++mmix reset
++mmix 0 1.000 -1.000 1.000 -1.000
++mmix 1 1.000 -1.000 -1.000 1.000
++mmix 2 1.000 1.000 1.000 1.000
++mmix 3 1.000 1.000 -1.000 -1.000
++smix reset
++serial 0 2 115200 38400 0 115200
++serial 1 64 115200 115200 0 115200
++feature GPS
++map AETR
++set platform_type = MULTIROTOR
++set model_preview_type = 3
++set receiver_type = SERIAL
++set serialrx_provider = IBUS
++set gps_provider = UBLOX
++set gps_auto_config = ON
++set gps_auto_baud = ON
++set gps_min_sats = 7
++set mag_hardware = AUTO
++set baro_hardware = BMP280
++set vbat_scale = 1100
++set motor_pwm_protocol = STANDARD
++set motor_pwm_rate = 400
++set looptime = 1000
++set min_check = 1050
++set max_check = 1950
++set deadband = 5
++set yaw_deadband = 5
++set max_angle_inclination_rll = 300
++set max_angle_inclination_pit = 300
++set failsafe_delay = 5
++set failsafe_procedure = LAND
++aux 0 0 0 1700 2100
++aux 1 1 1 900 2100
++aux 2 27 1 1200 1300
++save
+diff --git a/tools/fcf411quad/cli_stage_b.txt b/tools/fcf411quad/cli_stage_b.txt
+new file mode 100644
+index 000000000..3823296c4
+--- /dev/null
++++ b/tools/fcf411quad/cli_stage_b.txt
+@@ -0,0 +1,6 @@
++set nav_extra_arming_safety = ON
++set nav_rth_allow_landing = ALWAYS
++set nav_rth_altitude = 2000
++aux 3 3 1 1400 1600
++aux 4 11 1 1700 2100
++save
+diff --git a/tools/fcf411quad/cygwin_sitl_build.sh b/tools/fcf411quad/cygwin_sitl_build.sh
+new file mode 100644
+index 000000000..4e4ca7a69
+--- /dev/null
++++ b/tools/fcf411quad/cygwin_sitl_build.sh
+@@ -0,0 +1,16 @@
++#!/usr/bin/env bash
++# Build INAV SITL in Cygwin (cmake -GNinja -DSITL=ON), in a build folder used only by Cygwin.
++set -euo pipefail
++export PATH=/usr/bin
++SRC=/cygdrive/c/drone/inav
++BUILD=/cygdrive/c/drone/build-cygwin-sitl
++mkdir -p "$BUILD"
++cd "$BUILD"
++if [ ! -f build.ninja ]; then
++    cmake -GNinja -DSITL=ON "$SRC"
++fi
++# Build the executable target only. The default 'all' also runs INAV's SITL copy target, after
++# which this CMake/Ninja combination invokes clean_SITL ('ninja clean', cmake/sitl.cmake:153-160)
++# on a no-op rebuild and deletes bin/SITL.elf.exe.
++ninja SITL.elf
++ls -l "$BUILD"/bin/SITL.elf.exe
+diff --git a/tools/fcf411quad/cygwin_unit_tests.sh b/tools/fcf411quad/cygwin_unit_tests.sh
+new file mode 100644
+index 000000000..6835feea7
+--- /dev/null
++++ b/tools/fcf411quad/cygwin_unit_tests.sh
+@@ -0,0 +1,13 @@
++#!/usr/bin/env bash
++# Unit tests in Cygwin: cmake -DTOOLCHAIN=none + ninja check, in a build folder used only by Cygwin.
++# Usage (from Windows): C:\cygwin64\bin\bash.exe -lc "bash /cygdrive/c/drone/inav/tools/fcf411quad/cygwin_unit_tests.sh"
++set -euo pipefail
++export PATH=/usr/bin
++SRC=/cygdrive/c/drone/inav
++BUILD=/cygdrive/c/drone/build-cygwin-unittest
++mkdir -p "$BUILD"
++cd "$BUILD"
++if [ ! -f build.ninja ]; then
++    cmake -GNinja -DTOOLCHAIN=none "$SRC"
++fi
++ninja check
+diff --git a/tools/fcf411quad/elf_audit.py b/tools/fcf411quad/elf_audit.py
+new file mode 100644
+index 000000000..c39013ea9
+--- /dev/null
++++ b/tools/fcf411quad/elf_audit.py
+@@ -0,0 +1,190 @@
++#!/usr/bin/env python3
++"""Binary audit of the built FCF411QUAD firmware ELF (pyelftools).
++
++Reads the initialised values of SystemCoreClock and timerHardware[] straight from the ELF
++and checks them against the hardware table: 96 MHz, four outputs in M1-M4 order with the
++expected timers, channels, pins, AF2 and DMA streams, and four distinct motor streams.
++
++Usage: elf_audit.py <FCF411QUAD.elf>
++"""
++import re
++import struct
++import sys
++from pathlib import Path
++
++from elftools.elf.elffile import ELFFile
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import expected as E  # noqa: E402
++
++# drivers/timer.h:97-106 (STM32F4 branch). Fallback only; offsets are normally read from DWARF.
++FALLBACK_LAYOUT = {"size": 20, "tim": 0, "tag": 4, "channelIndex": 5, "output": 6,
++                   "ioMode": 7, "alternateFunction": 8, "usageFlags": 12, "dmaTag": 16}
++MEMBER_SIZES = {"tim": 4, "tag": 1, "channelIndex": 1, "output": 1, "ioMode": 1,
++                "alternateFunction": 1, "usageFlags": 4, "dmaTag": 4}
++
++
++def find_symbol(elf, name):
++    symtab = elf.get_section_by_name(".symtab")
++    hits = [s for s in symtab.iter_symbols()
++            if s.name == name or s.name.startswith(name + ".lto_priv")]
++    hits = [s for s in hits if s["st_size"] > 0]
++    if len(hits) != 1:
++        raise SystemExit("FAIL: expected exactly one symbol %r, found %s" % (name, [h.name for h in hits]))
++    return hits[0]
++
++
++def read_init_bytes(elf, addr, size):
++    """Bytes the image holds for [addr, addr+size): from the section whose VMA covers it."""
++    for sec in elf.iter_sections():
++        a, n = sec["sh_addr"], sec["sh_size"]
++        if sec["sh_type"] == "SHT_PROGBITS" and a <= addr and addr + size <= a + n:
++            return sec.name, sec.data()[addr - a: addr - a + size]
++    raise SystemExit("FAIL: no PROGBITS section holds 0x%08x (+%d)" % (addr, size))
++
++
++def dwarf_layout(elf):
++    if not elf.has_dwarf_info():
++        return None
++    dwarf = elf.get_dwarf_info()
++    for cu in dwarf.iter_CUs():
++        for die in cu.iter_DIEs():
++            if die.tag != "DW_TAG_structure_type":
++                continue
++            name = die.attributes.get("DW_AT_name")
++            if not name or name.value != b"timerHardware_s":
++                continue
++            layout = {"size": die.attributes["DW_AT_byte_size"].value}
++            for child in die.iter_children():
++                if child.tag == "DW_TAG_member":
++                    loc = child.attributes.get("DW_AT_data_member_location")
++                    layout[child.attributes["DW_AT_name"].value.decode()] = loc.value if loc else 0
++            return layout
++    return None
++
++
++def main():
++    if len(sys.argv) != 2:
++        print(__doc__)
++        return 2
++    errors = []
++    with open(sys.argv[1], "rb") as f:
++        elf = ELFFile(f)
++        if elf["e_machine"] != "EM_ARM" or elf.little_endian is not True:
++            raise SystemExit("FAIL: not a little-endian ARM ELF")
++
++        # --- SystemCoreClock ------------------------------------------------
++        sym = find_symbol(elf, "SystemCoreClock")
++        sec, raw = read_init_bytes(elf, sym["st_value"], 4)
++        clock = struct.unpack("<I", raw)[0]
++        print("SystemCoreClock @0x%08x (%s) = %d Hz" % (sym["st_value"], sec, clock))
++        if clock != E.SYSCLK_HZ:
++            errors.append("SystemCoreClock %d, expected %d" % (clock, E.SYSCLK_HZ))
++
++        # SystemCoreClock is a fixed initialiser (N/P only) and cannot reveal a wrong crystal setting.
++        # The PLLCFGR word holds M (= HSE MHz), N, P, Q and the HSE source; find it in the clock code.
++        want = E.pllcfgr(E.HSE_MHZ)
++        others = {E.pllcfgr(h): h for h in (8, 16, 24) if h != E.HSE_MHZ}
++        code = []
++        symtab = elf.get_section_by_name(".symtab")
++        for s in symtab.iter_symbols():
++            if s["st_info"]["type"] == "STT_FUNC" and s["st_size"] and \
++                    re.match(r"(SystemInit|SetSysClock|systemInit)(\.|$)", s.name):
++                # with LTO, SetSysClock() is inlined into INAV's systemInit()
++                code.append((s.name, s["st_value"] & ~1, s["st_size"]))
++        if not code:
++            errors.append("clock functions SystemInit/SetSysClock/systemInit not found in .symtab")
++        found, wrong = [], []
++        for name, addr, size in code:
++            _, blob = read_init_bytes(elf, addr, size)
++            for off in range(0, size - 3, 2):
++                v = struct.unpack_from("<I", blob, off)[0]
++                if v == want:
++                    found.append(name)
++                elif v in others:
++                    wrong.append("%s HSE %d MHz" % (name, others[v]))
++        m_div = want & 0x3F
++        usb = E.HSE_MHZ * 1_000_000 // m_div * E.PLL_N // E.PLL_Q
++        print("PLLCFGR 0x%08x (M=%d N=%d P=%d Q=%d, HSE): found in %s; USB clock %d Hz" % (
++            want, m_div, E.PLL_N, E.PLL_P, E.PLL_Q, sorted(set(found)) or "NONE", usb))
++        if not found:
++            errors.append("PLLCFGR 0x%08x for HSE %d MHz not found in clock code" % (want, E.HSE_MHZ))
++        if wrong:
++            errors.append("PLLCFGR for another crystal present: %s" % ", ".join(sorted(set(wrong))))
++        if usb != 48_000_000:
++            errors.append("USB clock %d Hz, expected 48 MHz" % usb)
++
++        # --- timerHardware ----------------------------------------------------
++        layout = dwarf_layout(elf)
++        source = "DWARF"
++        if layout is None:
++            layout, source = FALLBACK_LAYOUT, "fallback (drivers/timer.h)"
++        missing = [m for m in MEMBER_SIZES if m not in layout]
++        if missing:
++            raise SystemExit("FAIL: timerHardware_s layout lacks %s" % missing)
++        print("timerHardware_s layout from %s: size %d, %s" % (
++            source, layout["size"], {k: layout[k] for k in MEMBER_SIZES}))
++
++        sym = find_symbol(elf, "timerHardware")
++        count, rem = divmod(sym["st_size"], layout["size"])
++        sec, raw = read_init_bytes(elf, sym["st_value"], sym["st_size"])
++        print("timerHardware @0x%08x (%s), %d bytes = %d entries" % (sym["st_value"], sec, sym["st_size"], count))
++        if rem:
++            errors.append("timerHardware size %d is not a multiple of %d" % (sym["st_size"], layout["size"]))
++        if count != len(E.MOTORS):
++            errors.append("timerHardware has %d entries, expected %d" % (count, len(E.MOTORS)))
++
++        fmt = {1: "<B", 4: "<I"}
++        streams = []
++        for i in range(min(count, len(E.MOTORS))):
++            ent = raw[i * layout["size"]:(i + 1) * layout["size"]]
++            v = {m: struct.unpack_from(fmt[sz], ent, layout[m])[0] for m, sz in MEMBER_SIZES.items()}
++            name, tim, ch, pin, af, dma = E.MOTORS[i]
++            got_dma = ((v["dmaTag"] >> 12) & 0x3, (v["dmaTag"] >> 8) & 0xF, v["dmaTag"] & 0xFF)
++            got_tim = {b: t for t, b in E.TIMER_BASE.items()}.get(v["tim"], "0x%08x" % v["tim"])
++            print("  [%d] %s: %s CH%d %s AF%d DMA%d S%d Ch%d usage=0x%x" % (
++                i, name, got_tim, v["channelIndex"] + 1, E.tag_to_pin(v["tag"]),
++                v["alternateFunction"], got_dma[0], got_dma[1], got_dma[2], v["usageFlags"]))
++            checks = [
++                ("timer", v["tim"], E.TIMER_BASE[tim]),
++                ("channel index", v["channelIndex"], E.CHANNEL_INDEX[ch]),
++                ("pin", E.tag_to_pin(v["tag"]), pin),
++                ("alternate function", v["alternateFunction"], af),
++                ("DMA (dma, stream, channel)", got_dma, dma),
++                ("motor usage flag", bool(v["usageFlags"] & E.TIM_USE_MOTOR), True),
++            ]
++            for what, got, exp in checks:
++                if got != exp:
++                    errors.append("%s %s is %s, expected %s" % (name, what, got, exp))
++            streams.append(got_dma[:2])
++        if len(set(streams)) != len(streams):
++            errors.append("motor DMA streams not all different: %s" % streams)
++
++        # --- I2C device registry (baro + compasses on I2C1) ----------------------
++        for name, addr in sorted(E.I2C_DEVICES.items()):
++            try:
++                sym = find_symbol(elf, name)
++            except SystemExit:
++                errors.append("%s missing from the ELF (driver not compiled in)" % name)
++                continue
++            if sym["st_size"] != 12:
++                errors.append("%s size %d, expected 12 (busDeviceDescriptor_t)" % (name, sym["st_size"]))
++                continue
++            _, ent = read_init_bytes(elf, sym["st_value"], 12)
++            bus_type, bus, got = ent[4], ent[9], ent[10]
++            print("  %-26s busType %d, I2C bus index %d, address 0x%02X" % (name, bus_type, bus, got))
++            if (bus_type, bus, got) != (E.BUSTYPE_I2C, E.I2CDEV_1, addr):
++                errors.append("%s is busType %d bus %d addr 0x%02X, expected I2C1 addr 0x%02X" % (
++                    name, bus_type, bus, got, addr))
++
++    if errors:
++        for e in errors:
++            print("FAIL: " + e)
++        print("ELF audit: FAILED (%d problem(s))" % len(errors))
++        return 1
++    print("ELF audit: PASSED")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/fcf411quad/expected.py b/tools/fcf411quad/expected.py
+new file mode 100644
+index 000000000..a7095dbba
+--- /dev/null
++++ b/tools/fcf411quad/expected.py
+@@ -0,0 +1,126 @@
++"""FCF411QUAD hardware table (prompt section 2, source of truth). Shared by the audits."""
++
++# target.h define -> pin
++TARGET_H_PINS = {
++    "LED0": "PC13",
++    "BEEPER": "PA15",
++    "SPI1_SCK_PIN": "PA5",
++    "SPI1_MISO_PIN": "PA6",
++    "SPI1_MOSI_PIN": "PA7",
++    "MPU9250_CS_PIN": "PA4",
++    "MPU6500_CS_PIN": "PA4",
++    "I2C1_SCL": "PB8",
++    "I2C1_SDA": "PB9",
++    "UART1_TX_PIN": "PA9",
++    "UART1_RX_PIN": "PA10",
++    "UART2_TX_PIN": "PA2",
++    "UART2_RX_PIN": "PA3",
++    "ADC_CHANNEL_1_PIN": "PA1",
++}
++
++# Defines allowed to share one pin because they describe the same physical device.
++SHARED_PIN_GROUPS = [
++    {"MPU9250_CS_PIN", "MPU6500_CS_PIN"},  # one IMU, two possible WHO_AM_I drivers
++]
++
++# Motor outputs in mixer order: (name, timer, channel, pin, AF, (dma, stream, channel))
++MOTORS = [
++    ("M1", "TIM3", "CH3", "PB0", 2, (1, 7, 5)),
++    ("M2", "TIM3", "CH4", "PB1", 2, (1, 2, 5)),
++    ("M3", "TIM4", "CH1", "PB6", 2, (1, 0, 2)),
++    ("M4", "TIM4", "CH2", "PB7", 2, (1, 3, 2)),
++]
++
++# Pins that must stay unused by the target.
++RESERVED = {"PA0", "PA2", "PA8", "PB3", "PB4", "PB5", "PB10", "PB13", "PB14", "PB15"}
++# PA2 may appear only as this define (UART driver needs a TX pin; nothing is wired).
++RESERVED_EXCEPTIONS = {"PA2": "UART2_TX_PIN"}
++# Wired to fixed functions outside target.h; must not be assigned to anything.
++NOT_ASSIGNABLE = {"PB12": "IMU INT (unused by INAV 7.1.2)",
++                  "PA11": "USB DM", "PA12": "USB DP",
++                  "PA13": "SWDIO", "PA14": "SWCLK"}
++
++# Every #define allowed in target.h, exactly (value "" = flag). Anything missing, extra or different
++# fails the pin audit: an extra USE_SPI_DEVICE_2 / USE_I2C_DEVICE_2 / USE_UARTn would make INAV use
++# its default pins (drivers/bus_spi.c:38-50, drivers/bus_i2c_stm32f40x.c:69-83), all reserved here.
++TARGET_H_DEFINES = {
++    "TARGET_BOARD_IDENTIFIER": '"FC4Q"', "USBD_PRODUCT_STRING": '"FCF411QUAD"',
++    "LED0": "PC13", "BEEPER": "PA15", "BEEPER_INVERTED": "",
++    "USE_SPI": "", "USE_SPI_DEVICE_1": "",
++    "SPI1_SCK_PIN": "PA5", "SPI1_MISO_PIN": "PA6", "SPI1_MOSI_PIN": "PA7",
++    "USE_IMU_MPU9250": "", "IMU_MPU9250_ALIGN": "CW0_DEG", "MPU9250_CS_PIN": "PA4", "MPU9250_SPI_BUS": "BUS_SPI1",
++    "USE_IMU_MPU6500": "", "IMU_MPU6500_ALIGN": "CW0_DEG", "MPU6500_CS_PIN": "PA4", "MPU6500_SPI_BUS": "BUS_SPI1",
++    "USE_I2C": "", "USE_I2C_DEVICE_1": "", "I2C1_SCL": "PB8", "I2C1_SDA": "PB9", "DEFAULT_I2C_BUS": "BUS_I2C1",
++    "USE_BARO": "", "BARO_I2C_BUS": "BUS_I2C1", "USE_BARO_BMP280": "",
++    "USE_MAG": "", "MAG_I2C_BUS": "BUS_I2C1", "USE_MAG_HMC5883": "", "USE_MAG_QMC5883": "",
++    "USE_MAG_QMC5883P": "",  # backported QMC5883P driver (upstream PR #10994), branch fcf411quad-qmc5883p
++    "TEMPERATURE_I2C_BUS": "BUS_I2C1", "PITOT_I2C_BUS": "BUS_I2C1", "RANGEFINDER_I2C_BUS": "BUS_I2C1",
++    "USE_VCP": "",
++    "USE_UART1": "", "UART1_TX_PIN": "PA9", "UART1_RX_PIN": "PA10",
++    "USE_UART2": "", "UART2_TX_PIN": "PA2", "UART2_RX_PIN": "PA3",
++    "SERIAL_PORT_COUNT": "3",
++    "DEFAULT_RX_TYPE": "RX_TYPE_SERIAL", "SERIALRX_PROVIDER": "SERIALRX_IBUS", "SERIALRX_UART": "SERIAL_PORT_USART2",
++    "USE_ADC": "", "ADC_INSTANCE": "ADC1", "ADC1_DMA_STREAM": "DMA2_Stream4", "ADC_CHANNEL_1_PIN": "PA1",
++    "VBAT_ADC_CHANNEL": "ADC_CHN_1", "VBAT_SCALE_DEFAULT": "1100",
++    "DEFAULT_FEATURES": "(FEATURE_TX_PROF_SEL | FEATURE_VBAT | FEATURE_GPS)",
++    # Compiled in as specified; the runtime default is PWM_TYPE_STANDARD (config.c, checked below).
++    "USE_DSHOT": "", "USE_SERIAL_4WAY_BLHELI_INTERFACE": "",
++    "TARGET_IO_PORTA": "0xffff", "TARGET_IO_PORTB": "0xffff", "TARGET_IO_PORTC": "0xffff",
++    "TARGET_IO_PORTD": "(BIT(2))",
++    "MAX_PWM_OUTPUT_PORTS": "4",
++}
++# Defines that must never appear (polarity / port mistakes that the whitelist also catches,
++# listed so the failure message names the hazard).
++FORBIDDEN_DEFINES = {"LED0_INVERTED": "PC13 LED is active low",
++                     "MPU9250_EXTI_PIN": "PB12 must stay unassigned", "MPU6500_EXTI_PIN": "PB12 must stay unassigned",
++                     "USE_SPI_DEVICE_2": "default pins PB12-PB15 are reserved",
++                     "USE_SPI_DEVICE_3": "default pins PA15/PB3-PB5 clash",
++                     "USE_I2C_DEVICE_2": "default pins PB10/PB11 are reserved",
++                     "USE_I2C_DEVICE_3": "default pins PA8/PB4 are reserved"}
++
++# config.c must contain these statements (whitespace-insensitive) and no pin names.
++CONFIG_C_REQUIRED = [
++    "portConfigs[findSerialPortIndexByIdentifier(SERIAL_PORT_USART1)].functionMask=FUNCTION_GPS;",
++    "motorPwmProtocol=PWM_TYPE_STANDARD;",
++]
++
++HSE_MHZ = 25
++SYSCLK_HZ = 96_000_000
++# PLL for F411 (target/system_stm32f4xx.c:375-376, 419-425): M = HSE MHz, N 192, P 2, Q 4
++PLL_N, PLL_P, PLL_Q = 192, 2, 4
++RCC_PLLCFGR_PLLSRC_HSE = 1 << 22
++
++
++def pllcfgr(hse_mhz):
++    """Value written to RCC->PLLCFGR (target/system_stm32f4xx.c:702-703)."""
++    return hse_mhz | (PLL_N << 6) | (((PLL_P >> 1) - 1) << 16) | RCC_PLLCFGR_PLLSRC_HSE | (PLL_Q << 24)
++
++# CMSIS stm32f4xx.h:1988-1989
++TIMER_BASE = {"TIM3": 0x40000400, "TIM4": 0x40000800}
++# drivers/timer_def.h:45-52
++CHANNEL_INDEX = {"CH1": 0, "CH2": 1, "CH3": 2, "CH4": 3}
++# drivers/timer.h:113
++TIM_USE_MOTOR = 1 << 2
++
++
++def io_tag(pin):
++    """drivers/io_def.h:26 DEFIO_TAG_MAKE(gpioid, pin) = ((gpioid + 1) << 4) | pin."""
++    return ((ord(pin[1]) - ord("A") + 1) << 4) | int(pin[2:])
++
++
++def tag_to_pin(tag):
++    return "P%s%d" % (chr(ord("A") + (tag >> 4) - 1), tag & 0x0F) if tag else "NONE"
++
++
++# I2C device registry entries (target/common_hardware.c BUSDEV_REGISTER_I2C), all on I2C1.
++# busDeviceDescriptor_t (drivers/bus.h:159-181): devicePtr u32, busType u8 @4, devHwType u8 @5,
++# flags u8 @6, tag u8 @7, param u8 @8, i2cBus u8 @9, address u8 @10, irqPin u8 @11 -> 12 bytes.
++BUSTYPE_I2C = 1           # drivers/bus.h:61
++I2CDEV_1 = 0              # drivers/bus_i2c.h I2CDevice enum, first entry
++I2C_DEVICES = {
++    "busdev_bmp280_registry": 0x76,   # common_hardware.c:104-107
++    "busdev_hmc5883_registry": 0x1E,  # common_hardware.c:185
++    "busdev_qmc5883_registry": 0x0D,  # common_hardware.c:192
++}
++if "USE_MAG_QMC5883P" in TARGET_H_DEFINES:
++    I2C_DEVICES["busdev_qmc5883p_registry"] = 0x2C  # backported PR #10994
+diff --git a/tools/fcf411quad/ibus_test/ibus_test.c b/tools/fcf411quad/ibus_test/ibus_test.c
+new file mode 100644
+index 000000000..4c3227b51
+--- /dev/null
++++ b/tools/fcf411quad/ibus_test/ibus_test.c
+@@ -0,0 +1,188 @@
++/*
++ * Host test of INAV 7.1.2's iBUS receiver parser (src/main/rx/ibus.c), compiled unchanged.
++ * ibus.c is #included so its static ISR callback and frame-status functions can be driven
++ * byte by byte with a fake microsecond clock. Only serial-port plumbing is stubbed.
++ *
++ * Cases: port opened RX-only / 115200 / not inverted, valid frame, bad checksum, truncated frame,
++ *        resynchronisation after noise, and the documented gap: no failsafe status exists in the parser.
++ * Not covered: iBUS telemetry (USE_TELEMETRY_IBUS paths), which this aircraft does not use.
++ */
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "platform.h"  /* src/test/unit/platform.h (host MCU stand-ins) */
++typedef struct { void *test; } USART_TypeDef;  /* referenced by drivers/serial_uart.h, absent from the test platform.h */
++
++#include "rx/ibus.c"   /* code under test, unmodified */
++
++/* ---- stubs ------------------------------------------------------------- */
++static timeUs_t fakeNow = 1000000;
++timeUs_t micros(void) { return fakeNow; }
++
++static serialPortConfig_t fakePortConfig;
++static serialPort_t fakePort;
++serialPortConfig_t *findSerialPortConfig(serialPortFunction_e function) { (void)function; return &fakePortConfig; }
++bool isSerialPortShared(const serialPortConfig_t *portConfig, uint32_t functionMask, serialPortFunction_e sharedWithFunction)
++{ (void)portConfig; (void)functionMask; (void)sharedWithFunction; return false; }
++static uint32_t openedBaud;
++static portMode_t openedMode;
++static portOptions_t openedOptions;
++static serialPortFunction_e openedFunction;
++serialPort_t *openSerialPort(serialPortIdentifier_e identifier, serialPortFunction_e function,
++                             serialReceiveCallbackPtr rxCallback, void *rxCallbackData, uint32_t baudrate,
++                             portMode_t mode, portOptions_t options)
++{
++    (void)identifier; (void)rxCallback; (void)rxCallbackData;
++    openedFunction = function; openedBaud = baudrate; openedMode = mode; openedOptions = options;
++    return &fakePort;
++}
++/* Telemetry hooks: referenced only when USE_TELEMETRY(_IBUS) is defined. */
++uint8_t respondToIbusRequest(uint8_t ibusPacket[static IBUS_RX_BUF_LEN]) { (void)ibusPacket; return 0; }
++void initSharedIbusTelemetry(serialPort_t *port) { (void)port; }
++
++/* ---- helpers ----------------------------------------------------------- */
++static int failures;
++#define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("    FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
++
++static rxRuntimeConfig_t rt;
++
++static void sendByte(uint8_t b)          { fakeNow += 87; ibusDataReceive(b, NULL); }   /* ~1 byte @115200 */
++static void sendBytes(const uint8_t *p, int n) { for (int i = 0; i < n; i++) sendByte(p[i]); }
++static void frameGap(void)               { fakeNow += 4000; }                           /* iA6B sends every ~7 ms */
++
++/* Build a 32-byte iA6B channel frame: 0x20 0x40, 14 x LE16 channels, LE16 checksum (0xFFFF - sum). */
++static void buildFrame(uint8_t *f, const uint16_t *ch)
++{
++    f[0] = 0x20; f[1] = 0x40;
++    for (int i = 0; i < 14; i++) { f[2 + 2 * i] = ch[i] & 0xFF; f[3 + 2 * i] = ch[i] >> 8; }
++    uint16_t sum = 0xFFFF;
++    for (int i = 0; i < 30; i++) sum -= f[i];
++    f[30] = sum & 0xFF; f[31] = sum >> 8;
++}
++
++static void checkChannels(const uint16_t *ch, const char *what)
++{
++    for (int i = 0; i < 14; i++) {
++        uint16_t got = rt.rcReadRawFn(&rt, i);
++        CHECK(got == ch[i], "%s: channel %d = %u, expected %u", what, i + 1, got, ch[i]);
++    }
++}
++
++static const uint16_t chA[14] = {1500, 1500, 1000, 1500, 1900, 1250, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500};
++static const uint16_t chB[14] = {1100, 1900, 1400, 1600, 1000, 2000, 1300, 1700, 1500, 1500, 1500, 1500, 1500, 1500};
++
++static int runCase(const char *name, void (*fn)(void))
++{
++    int before = failures;
++    fn();
++    printf("  %-46s%s\n", name, failures == before ? "PASS" : "FAIL");
++    return failures == before;
++}
++
++/* ---- cases ------------------------------------------------------------- */
++static void caseValid(void)
++{
++    uint8_t f[32]; buildFrame(f, chA);
++    frameGap(); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_COMPLETE, "valid frame not reported complete");
++    checkChannels(chA, "valid frame");
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "same frame reported twice");
++}
++
++static void caseBadChecksum(void)
++{
++    uint8_t f[32]; buildFrame(f, chB);
++    f[31] ^= 0x5A;                                     /* corrupt checksum high byte */
++    frameGap(); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "bad-checksum frame accepted");
++    checkChannels(chA, "after bad checksum (must keep previous values)");
++
++    buildFrame(f, chB); f[10] ^= 0x01;                 /* corrupt payload, checksum now wrong */
++    frameGap(); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "corrupted-payload frame accepted");
++    checkChannels(chA, "after corrupted payload");
++}
++
++static void caseTruncated(void)
++{
++    uint8_t f[32]; buildFrame(f, chB);
++    frameGap(); sendBytes(f, 20);                      /* frame cut off after 20 bytes */
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "truncated frame reported");
++    checkChannels(chA, "after truncated frame");
++    frameGap(); sendBytes(f, 32);                      /* next full frame after the gap */
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_COMPLETE, "frame after truncation not decoded");
++    checkChannels(chB, "frame after truncation");
++}
++
++static void caseResync(void)
++{
++    /* Noise with no frame gap: bytes that are not a sync byte are dropped at position 0. */
++    static const uint8_t noise[] = {0xFF, 0x13, 0x00, 0xA7, 0x99, 0x3C, 0xEE, 0x01};
++    uint8_t f[32]; buildFrame(f, chA);
++    frameGap(); sendBytes(noise, sizeof(noise)); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_COMPLETE, "frame directly after noise not decoded");
++    checkChannels(chA, "after leading noise");
++
++    /* False sync: a burst starting with 0x20 fills a whole bogus frame (checksum fails),
++       then the next real frame after the inter-frame gap must decode. */
++    uint8_t junk[32]; for (int i = 0; i < 32; i++) junk[i] = (uint8_t)(0x20 + 37 * i);
++    frameGap(); sendBytes(junk, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "false-sync junk accepted");
++    buildFrame(f, chB);
++    frameGap(); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_COMPLETE, "frame after false sync not decoded");
++    checkChannels(chB, "after false sync");
++
++    /* Noise inside a frame (byte dropped -> 31 bytes then gap): rejected, then recovery. */
++    buildFrame(f, chA);
++    frameGap(); sendBytes(f, 15); sendBytes(f + 16, 16);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_PENDING, "frame with dropped byte accepted");
++    frameGap(); sendBytes(f, 32);
++    CHECK(rt.rcFrameStatusFn(&rt) == RX_FRAME_COMPLETE, "frame after dropped byte not decoded");
++    checkChannels(chA, "after dropped byte");
++}
++
++static void caseNoFailsafeFlag(void)
++{
++    /* Documents the known gap: with the link silent, the parser never reports RX_FRAME_FAILSAFE.
++       Link-loss detection must come from the receiver failsafe (CH6 ~1250 us) or INAV's RX timeout. */
++    fakeNow += 2000000;
++    for (int i = 0; i < 100; i++) {
++        uint8_t s = rt.rcFrameStatusFn(&rt);
++        CHECK(!(s & RX_FRAME_FAILSAFE), "unexpected failsafe flag from iBUS parser");
++    }
++    checkChannels(chA, "silent link keeps last values");
++}
++
++int main(void)
++{
++    rxConfig_t cfg; memset(&cfg, 0, sizeof(cfg));
++    memset(&rt, 0, sizeof(rt));
++    if (!ibusInit(&cfg, &rt)) { printf("ibusInit failed\n"); return 1; }
++    printf("iBUS parser tests (src/main/rx/ibus.c, unmodified), channels reported: %d\n", rt.channelCount);
++    printf("  port opened: function 0x%x, %u baud, mode %d, options 0x%x\n",
++           (unsigned)openedFunction, (unsigned)openedBaud, (int)openedMode, (unsigned)openedOptions);
++
++    int passed = 0, total = 0;
++    /* Default config (halfDuplex AUTO, port not shared): RX only, 115200, not inverted (ibus.c:236-243). */
++    total++;
++    {
++        int before = failures;
++        CHECK(openedFunction == FUNCTION_RX_SERIAL, "port function 0x%x, expected FUNCTION_RX_SERIAL", (unsigned)openedFunction);
++        CHECK(openedBaud == 115200, "baud %u, expected 115200", (unsigned)openedBaud);
++        CHECK(openedMode == MODE_RX, "mode %d, expected MODE_RX (receive only, PA2 unused)", (int)openedMode);
++        CHECK(openedOptions == SERIAL_NOT_INVERTED, "options 0x%x, expected SERIAL_NOT_INVERTED", (unsigned)openedOptions);
++        printf("  %-46s%s\n", "port: RX only, 115200, not inverted", failures == before ? "PASS" : "FAIL");
++        passed += failures == before;
++    }
++    total++; passed += runCase("valid frame", caseValid);
++    total++; passed += runCase("bad checksum", caseBadChecksum);
++    total++; passed += runCase("truncated frame", caseTruncated);
++    total++; passed += runCase("resynchronisation after noise", caseResync);
++    total++; passed += runCase("no failsafe flag on silent link (documented)", caseNoFailsafeFlag);
++
++    printf("iBUS tests: %d/%d passed%s\n", passed, total, failures ? " -- FAILED" : "");
++    return failures ? 1 : 0;
++}
+diff --git a/tools/fcf411quad/ibus_test/run_ibus_test.sh b/tools/fcf411quad/ibus_test/run_ibus_test.sh
+new file mode 100644
+index 000000000..12049e650
+--- /dev/null
++++ b/tools/fcf411quad/ibus_test/run_ibus_test.sh
+@@ -0,0 +1,13 @@
++#!/usr/bin/env bash
++# Build and run the iBUS parser host test with Cygwin gcc.
++# Usage: C:\cygwin64\bin\bash.exe -lc "bash /cygdrive/c/drone/inav/tools/fcf411quad/ibus_test/run_ibus_test.sh"
++set -euo pipefail
++export PATH=/usr/bin
++SRC=/cygdrive/c/drone/inav
++OUT=/cygdrive/c/drone/build-cygwin-ibustest
++mkdir -p "$OUT"
++gcc -std=gnu11 -Wall -Wextra -Werror -O1 \
++    -DUSE_SERIALRX_IBUS \
++    -I"$SRC/src/test/unit" -I"$SRC/src/main" \
++    -o "$OUT/ibus_test.exe" "$SRC/tools/fcf411quad/ibus_test/ibus_test.c"
++"$OUT/ibus_test.exe"
+diff --git a/tools/fcf411quad/lto-make.c b/tools/fcf411quad/lto-make.c
+new file mode 100644
+index 000000000..ee1f2fda3
+--- /dev/null
++++ b/tools/fcf411quad/lto-make.c
+@@ -0,0 +1,28 @@
++/*
++ * lto-make: shim for xPack arm-none-eabi-gcc 10.3.1 lto-wrapper on Windows.
++ *
++ * With -flto=auto, lto-wrapper fails to count CPUs under MinGW and runs "make -f x.mk -j0 all".
++ * GNU make 4.4 (current MSYS2) rejects -j0; older make accepted it. This shim replaces -j0 with
++ * -j<online CPUs> and runs MSYS2's /usr/bin/make with otherwise identical arguments.
++ * Selected through the MAKE environment variable, which lto-wrapper honours.
++ */
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
++int main(int argc, char **argv)
++{
++    char jobs[32];
++    long n = sysconf(_SC_NPROCESSORS_ONLN);
++    snprintf(jobs, sizeof(jobs), "-j%ld", n > 0 ? n : 1);
++
++    argv[0] = "/usr/bin/make";
++    for (int i = 1; i < argc; i++) {
++        if (strcmp(argv[i], "-j0") == 0) {
++            argv[i] = jobs;
++        }
++    }
++    execv(argv[0], argv);
++    perror("lto-make: execv /usr/bin/make");
++    return 127;
++}
+diff --git a/tools/fcf411quad/msys2_build.sh b/tools/fcf411quad/msys2_build.sh
+new file mode 100644
+index 000000000..c82f8c991
+--- /dev/null
++++ b/tools/fcf411quad/msys2_build.sh
+@@ -0,0 +1,36 @@
++#!/usr/bin/env bash
++# Firmware build in the MSYS2 MSYS shell (not Git Bash, not Cygwin).
++# Usage: msys2_build.sh <ninja target...>
++#   SRC_DIR   INAV source tree   (default /drone/inav)
++#   BUILD_DIR build folder       (default $SRC_DIR/build)
++#
++# Environment-only workarounds (no INAV source change):
++# - The firmware link line is ~39 KB, over the 32 KB Windows CreateProcess limit, so CMake uses
++#   response files. Native arm-none-eabi-gcc does not get MSYS path conversion inside response
++#   files, so the tree is reached through the fstab mount "C:/drone /drone" (C:\msys64\etc\fstab):
++#   "/drone/inav/..." is the same folder for MSYS2 tools and for native Windows tools on drive C.
++# - MAKE=lto-make: xPack's MinGW lto-wrapper detects 0 CPUs under -flto=auto and runs 'make -j0',
++#   which MSYS2's make 4.4 rejects. The shim swaps -j0 for -j<cpus>; only LTRANS parallelism
++#   changes, not the generated code.
++set -euo pipefail
++HERE=$(cd "$(dirname "$0")" && pwd)
++export PATH=/drone/xpack/xpack-arm-none-eabi-gcc-10.3.1-2.3/bin:/usr/bin
++SRC_DIR=${SRC_DIR:-/drone/inav}
++BUILD_DIR=${BUILD_DIR:-$SRC_DIR/build}
++case "$SRC_DIR$BUILD_DIR" in
++    /drone/*/drone/*) ;;
++    *) echo "SRC_DIR and BUILD_DIR must be under the /drone mount" >&2; exit 2 ;;
++esac
++mount | grep -q '^C:/drone on /drone ' || { echo "missing fstab mount: C:/drone /drone" >&2; exit 2; }
++
++mkdir -p "$BUILD_DIR"
++cd "$BUILD_DIR"
++if [ ! -f build.ninja ]; then
++    cmake -GNinja -DCMAKE_NINJA_FORCE_RESPONSE_FILE=ON "$SRC_DIR" > cmake_configure.log 2>&1 \
++        || { tail -40 cmake_configure.log; exit 1; }
++fi
++SHIM="$BUILD_DIR/lto-make.exe"
++if [ ! -x "$SHIM" ] || [ "$HERE/lto-make.c" -nt "$SHIM" ]; then
++    gcc -O2 -Wall -o "$SHIM" "$HERE/lto-make.c"
++fi
++MAKE="$(cygpath -m "$SHIM")" ninja "$@"
+diff --git a/tools/fcf411quad/mutate_swap_motors.py b/tools/fcf411quad/mutate_swap_motors.py
+new file mode 100644
+index 000000000..5bc6a65e7
+--- /dev/null
++++ b/tools/fcf411quad/mutate_swap_motors.py
+@@ -0,0 +1,63 @@
++#!/usr/bin/env python3
++"""Make deliberately broken copies of the target, to prove the audits catch real mistakes.
++
++Mutants:
++  build              M1/M2 pins swapped (PB0 <-> PB1) AND crystal set to 8 MHz. Compiles (DEF_TIM does
++                     not validate pin vs channel on F4); pin audit and ELF audit must both report both.
++  no_beeper_inverted BEEPER_INVERTED removed (buzzer would be on when it should be off)
++  led_inverted       LED0_INVERTED added (PC13 is active low)
++  spi2               USE_SPI_DEVICE_2 added (driver default pins PB12-PB15 are reserved)
++  dshot              config.c selects PWM_TYPE_DSHOT300 (ESCs are standard PWM only)
++
++Usage: mutate_swap_motors.py <mutant> <good target dir> <mutant target dir>
++"""
++import re
++import shutil
++import sys
++from pathlib import Path
++
++MUTANTS = ("build", "no_beeper_inverted", "led_inverted", "spi2", "dshot")
++
++
++def sub_once(text, old, new, what):
++    if text.count(old) != 1:
++        sys.exit("mutation %s failed: %r found %d times" % (what, old, text.count(old)))
++    return text.replace(old, new)
++
++
++def main():
++    mutant, src, dst = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
++    if mutant not in MUTANTS:
++        sys.exit("unknown mutant %s; choose from %s" % (mutant, ", ".join(MUTANTS)))
++    dst.mkdir(parents=True, exist_ok=True)
++    for name in ("CMakeLists.txt", "target.h", "target.c", "config.c"):
++        shutil.copyfile(src / name, dst / name)
++    th, tc, cc, cm = [(dst / n).read_text() for n in ("target.h", "target.c", "config.c", "CMakeLists.txt")]
++
++    if mutant == "build":
++        tc = sub_once(tc, "DEF_TIM(TIM3, CH3, PB0,", "DEF_TIM(TIM3, CH3, @PB1@,", mutant)
++        tc = sub_once(tc, "DEF_TIM(TIM3, CH4, PB1,", "DEF_TIM(TIM3, CH4, PB0,", mutant).replace("@PB1@", "PB1")
++        cm = sub_once(cm, "HSE_MHZ 25", "HSE_MHZ 8", mutant)
++        desc = "M1 TIM3_CH3 -> PB1, M2 TIM3_CH4 -> PB0, HSE_MHZ 25 -> 8"
++    elif mutant == "no_beeper_inverted":
++        th = re.sub(r"^#define BEEPER_INVERTED.*\n", "", th, count=1, flags=re.M)
++        desc = "BEEPER_INVERTED removed"
++    elif mutant == "led_inverted":
++        th = sub_once(th, "#define LED0 ", "#define LED0_INVERTED\n#define LED0 ", mutant)
++        desc = "LED0_INVERTED added"
++    elif mutant == "spi2":
++        th = sub_once(th, "#define USE_SPI_DEVICE_1\n", "#define USE_SPI_DEVICE_1\n#define USE_SPI_DEVICE_2\n", mutant)
++        desc = "USE_SPI_DEVICE_2 added"
++    elif mutant == "dshot":
++        cc = sub_once(cc, "PWM_TYPE_STANDARD", "PWM_TYPE_DSHOT300", mutant)
++        desc = "config.c motorPwmProtocol = PWM_TYPE_DSHOT300"
++
++    for n, t in (("target.h", th), ("target.c", tc), ("config.c", cc), ("CMakeLists.txt", cm)):
++        (dst / n).write_text(t)
++    if all((dst / n).read_bytes() == (src / n).read_bytes() for n in ("target.h", "target.c", "config.c", "CMakeLists.txt")):
++        sys.exit("mutation %s failed: no change" % mutant)
++    print("mutant '%s' written to %s: %s" % (mutant, dst, desc))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/fcf411quad/pin_audit.py b/tools/fcf411quad/pin_audit.py
+new file mode 100644
+index 000000000..f20adea07
+--- /dev/null
++++ b/tools/fcf411quad/pin_audit.py
+@@ -0,0 +1,140 @@
++#!/usr/bin/env python3
++"""Pin audit for the FCF411QUAD target sources.
++
++Fails if a pin is used twice, a reserved pin is used (except the PA2 declaration),
++any pin/value differs from the hardware table in expected.py, target.h contains any
++#define (with or without a value) that is not on the exact whitelist, or config.c does
++not select GPS on USART1 and standard PWM.
++
++Usage: pin_audit.py [target_dir]   (default: src/main/target/FCF411QUAD next to this repo)
++"""
++import re
++import sys
++from collections import defaultdict
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import expected as E  # noqa: E402
++
++PIN_RE = r"P[A-H](?:1[0-5]|[0-9])"
++
++
++def strip_comments(text):
++    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
++    return re.sub(r"//[^\n]*", "", text)
++
++
++def main():
++    repo = Path(__file__).resolve().parents[2]
++    tdir = Path(sys.argv[1]) if len(sys.argv) > 1 else repo / "src/main/target/FCF411QUAD"
++    errors = []
++
++    th = strip_comments((tdir / "target.h").read_text())
++    tc = strip_comments((tdir / "target.c").read_text())
++    cm = (tdir / "CMakeLists.txt").read_text()
++
++    cc = strip_comments((tdir / "config.c").read_text())
++
++    # every #define, with or without a value
++    defines = {}
++    for name, value in re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]*(.*?)[ \t]*$", th, flags=re.M):
++        if name in defines:
++            errors.append("%s defined twice" % name)
++        defines[name] = " ".join(value.split())
++    for name in re.findall(r"^[ \t]*#[ \t]*undef[ \t]+(\w+)", th, flags=re.M):
++        errors.append("#undef %s not allowed" % name)
++
++    # --- exact whitelist of target.h ------------------------------------------
++    for name, val in E.TARGET_H_DEFINES.items():
++        if name not in defines:
++            errors.append("target.h missing #define %s %s" % (name, val))
++        elif defines[name] != val:
++            errors.append("target.h %s = '%s', expected '%s'" % (name, defines[name], val))
++    for name in sorted(set(defines) - set(E.TARGET_H_DEFINES) - {"#pragma"}):
++        why = E.FORBIDDEN_DEFINES.get(name, "not in the hardware table")
++        errors.append("target.h unexpected #define %s (%s)" % (name, why))
++
++    # --- config.c -------------------------------------------------------------
++    flat = re.sub(r"\s+", "", cc)
++    for stmt in E.CONFIG_C_REQUIRED:
++        if stmt not in flat:
++            errors.append("config.c missing statement: %s" % stmt)
++    for bad in ("PWM_TYPE_DSHOT", "PWM_TYPE_MULTISHOT", "PWM_TYPE_ONESHOT", "PWM_TYPE_BRUSHED"):
++        if bad in flat:
++            errors.append("config.c selects %s; ESCs are standard PWM only" % bad)
++    for pin in re.findall(r"\b(%s)\b" % PIN_RE, cc):
++        errors.append("config.c uses pin %s" % pin)
++
++    # --- every pin use, by function -----------------------------------------
++    uses = []  # (pin, function)
++    for name, value in defines.items():
++        for pin in re.findall(r"\b(%s)\b" % PIN_RE, value):
++            uses.append((pin, name))
++
++    dt = re.findall(r"DEF_TIM\(\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\)", tc)
++    for i, (tim, ch, pin, usage, flags, dmavar) in enumerate(dt):
++        uses.append((pin, "timerHardware[%d] %s_%s" % (i, tim, ch)))
++    for pin in re.findall(r"\b(%s)\b" % PIN_RE, re.sub(r"DEF_TIM\([^)]*\)", "", tc)):
++        uses.append((pin, "target.c (outside DEF_TIM)"))
++
++    # --- target.h pins match the table ---------------------------------------
++    for name, pin in E.TARGET_H_PINS.items():
++        got = defines.get(name)
++        if got != pin:
++            errors.append("%s = %s, expected %s" % (name, got, pin))
++    for pin, name in uses:
++        if not name.startswith("timerHardware") and name not in E.TARGET_H_PINS:
++            errors.append("unexpected pin define %s = %s" % (name, pin))
++
++    # --- motors ---------------------------------------------------------------
++    if len(dt) != len(E.MOTORS):
++        errors.append("timerHardware has %d entries, expected %d" % (len(dt), len(E.MOTORS)))
++    for i, exp in enumerate(E.MOTORS):
++        if i >= len(dt):
++            break
++        name, tim, ch, pin, _af, _dma = exp
++        g_tim, g_ch, g_pin, g_usage, g_flags, g_dmavar = dt[i]
++        if (g_tim, g_ch, g_pin) != (tim, ch, pin):
++            errors.append("%s is %s %s %s, expected %s %s %s" % (name, g_tim, g_ch, g_pin, tim, ch, pin))
++        if g_usage != "TIM_USE_OUTPUT_AUTO":
++            errors.append("%s usage %s, expected TIM_USE_OUTPUT_AUTO" % (name, g_usage))
++        if g_dmavar != "0":
++            errors.append("%s dmavar %s, expected 0 (first DMA option)" % (name, g_dmavar))
++
++    # --- duplicates -----------------------------------------------------------
++    by_pin = defaultdict(set)
++    for pin, name in uses:
++        by_pin[pin].add(name)
++    for pin, names in sorted(by_pin.items()):
++        if len(names) > 1 and not any(names <= grp for grp in E.SHARED_PIN_GROUPS):
++            errors.append("pin %s used more than once: %s" % (pin, ", ".join(sorted(names))))
++
++    # --- reserved / not assignable -------------------------------------------
++    for pin, names in sorted(by_pin.items()):
++        if pin in E.RESERVED:
++            allowed = E.RESERVED_EXCEPTIONS.get(pin)
++            bad = sorted(n for n in names if n != allowed)
++            if bad:
++                errors.append("reserved pin %s used by %s" % (pin, ", ".join(bad)))
++        if pin in E.NOT_ASSIGNABLE:
++            errors.append("pin %s (%s) assigned to %s" % (pin, E.NOT_ASSIGNABLE[pin], ", ".join(sorted(names))))
++
++    # --- clock ----------------------------------------------------------------
++    m = re.search(r"target_stm32f411xe\(\s*FCF411QUAD\s+HSE_MHZ\s+(\d+)", cm)
++    if not m or int(m.group(1)) != E.HSE_MHZ:
++        errors.append("CMakeLists.txt HSE_MHZ is %s, expected %d" % (m.group(1) if m else "missing", E.HSE_MHZ))
++
++    print("pin audit: %s" % tdir)
++    for pin, names in sorted(by_pin.items(), key=lambda kv: (kv[0][1], int(kv[0][2:]))):
++        print("  %-5s %s" % (pin, ", ".join(sorted(names))))
++    if errors:
++        for e in errors:
++            print("FAIL: " + e)
++        print("pin audit: FAILED (%d problem(s))" % len(errors))
++        return 1
++    print("pin audit: PASSED (%d pin uses, %d motors)" % (len(uses), len(dt)))
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/fcf411quad/qmc5883p_test/qmc5883p_test.c b/tools/fcf411quad/qmc5883p_test/qmc5883p_test.c
+new file mode 100644
+index 000000000..84ad90bb7
+--- /dev/null
++++ b/tools/fcf411quad/qmc5883p_test/qmc5883p_test.c
+@@ -0,0 +1,192 @@
++/*
++ * Host test of the backported QMC5883P compass driver (src/main/drivers/compass/compass_qmc5883p.c,
++ * copied unchanged from upstream INAV PR #10994). The driver is #included so its static init/read
++ * functions can be driven against a register-level model of the chip. Only the bus layer is stubbed.
++ *
++ * Cases: detect on ID 0x80; no detect on wrong ID (0xFF, QMC5883L-like) or on NACK; reset is written
++ *        before the ID read; init register values; read rejected when DRDY=0 (axes zeroed);
++ *        read with DRDY=1 applies the documented CW270FLIP mapping (X=-y, Y=-x, Z=-z);
++ *        int16 extremes do not overflow incorrectly.
++ * Not covered: real I2C timing, the chip's analogue behaviour, heading on the aircraft (bench test).
++ */
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "platform.h"   /* src/test/unit/platform.h (host MCU stand-ins) */
++#define USE_MAG_QMC5883P
++/* MCU types referenced by drivers/dma.h and bus headers, absent from the test platform.h */
++typedef struct { void *test; } DMA_TypeDef;
++
++#include "drivers/compass/compass_qmc5883p.c"   /* code under test, unmodified */
++
++/* ---- register-level chip model ------------------------------------------ */
++static uint8_t regs[0x30];
++static bool chipPresent;
++static int writeLog[16][2];
++static int writeCount;
++static bool resetBeforeIdRead;
++static bool sawReset;
++
++static void chipPowerOn(uint8_t id)
++{
++    memset(regs, 0, sizeof(regs));
++    regs[0x00] = id;
++    chipPresent = true;
++    writeCount = 0;
++    sawReset = false;
++    resetBeforeIdRead = false;
++}
++
++static busDevice_t fakeBus;
++busDevice_t *busDeviceInit(busType_e bus, devHardwareType_e hw, uint8_t tag, resourceOwner_e owner)
++{
++    (void)bus; (void)tag; (void)owner;
++    return hw == DEVHW_QMC5883P ? &fakeBus : NULL;
++}
++void busDeviceDeInit(busDevice_t *dev) { (void)dev; }
++void delay(timeMs_t ms) { (void)ms; }
++
++bool busWrite(const busDevice_t *dev, uint8_t reg, uint8_t data)
++{
++    (void)dev;
++    if (!chipPresent) return false;
++    if (writeCount < 16) { writeLog[writeCount][0] = reg; writeLog[writeCount][1] = data; writeCount++; }
++    if (reg == 0x0B && (data & 0x80)) {           /* soft reset: registers back to default, ID kept */
++        uint8_t id = regs[0x00];
++        memset(regs, 0, sizeof(regs));
++        regs[0x00] = id;
++        sawReset = true;
++        return true;
++    }
++    if (reg < sizeof(regs)) regs[reg] = data;
++    return true;
++}
++bool busRead(const busDevice_t *dev, uint8_t reg, uint8_t *data)
++{
++    (void)dev;
++    if (!chipPresent) return false;
++    if (reg == 0x00 && sawReset) resetBeforeIdRead = true;
++    *data = regs[reg];
++    return true;
++}
++bool busReadBuf(const busDevice_t *dev, uint8_t reg, uint8_t *data, uint8_t length)
++{
++    (void)dev;
++    if (!chipPresent) return false;
++    memcpy(data, &regs[reg], length);
++    return true;
++}
++
++static void setSample(int16_t x, int16_t y, int16_t z, bool drdy)
++{
++    regs[0x01] = (uint8_t)x; regs[0x02] = (uint8_t)((uint16_t)x >> 8);
++    regs[0x03] = (uint8_t)y; regs[0x04] = (uint8_t)((uint16_t)y >> 8);
++    regs[0x05] = (uint8_t)z; regs[0x06] = (uint8_t)((uint16_t)z >> 8);
++    regs[0x09] = drdy ? 0x01 : 0x00;
++}
++
++/* ---- test helpers -------------------------------------------------------- */
++static int failures;
++#define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("    FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
++
++static int runCase(const char *name, void (*fn)(void))
++{
++    int before = failures;
++    fn();
++    printf("  %-56s%s\n", name, failures == before ? "PASS" : "FAIL");
++    return failures == before;
++}
++
++/* ---- cases ---------------------------------------------------------------- */
++static void caseDetect(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    CHECK(qmc5883pDetect(&mag), "chip with ID 0x80 not detected");
++    CHECK(resetBeforeIdRead, "soft reset (0x0B=0x80) not written before the ID read");
++    CHECK(mag.init == qmc5883pInit && mag.read == qmc5883pRead, "init/read hooks not installed");
++}
++
++static void caseWrongId(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0xFF);
++    CHECK(!qmc5883pDetect(&mag), "chip with ID 0xFF detected as QMC5883P");
++}
++
++static void caseAbsent(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    chipPresent = false;
++    CHECK(!qmc5883pDetect(&mag), "absent chip (NACK) detected");
++}
++
++static void caseInit(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    CHECK(qmc5883pDetect(&mag), "detect failed");
++    writeCount = 0;
++    CHECK(mag.init(&mag), "init returned false");
++    /* reset, sign magic, range 8 G, continuous 200 Hz OSR1=8 OSR2=8 */
++    const int expect[4][2] = { {0x0B, 0x80}, {0x29, 0x06}, {0x0B, 0x08}, {0x0A, 0xCF} };
++    CHECK(writeCount == 4, "init wrote %d registers, expected 4", writeCount);
++    for (int i = 0; i < 4 && i < writeCount; i++) {
++        CHECK(writeLog[i][0] == expect[i][0] && writeLog[i][1] == expect[i][1],
++              "write %d: reg 0x%02X=0x%02X, expected 0x%02X=0x%02X",
++              i, writeLog[i][0], writeLog[i][1], expect[i][0], expect[i][1]);
++    }
++}
++
++static void caseNoDataReady(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    CHECK(qmc5883pDetect(&mag) && mag.init(&mag), "detect/init failed");
++    mag.magADCRaw[0] = mag.magADCRaw[1] = mag.magADCRaw[2] = 1234;
++    setSample(100, -200, 300, false);
++    CHECK(!mag.read(&mag), "read returned true with DRDY=0");
++    CHECK(mag.magADCRaw[0] == 0 && mag.magADCRaw[1] == 0 && mag.magADCRaw[2] == 0,
++          "axes not zeroed on rejected read: %d %d %d", mag.magADCRaw[0], mag.magADCRaw[1], mag.magADCRaw[2]);
++}
++
++static void caseAxisMapping(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    CHECK(qmc5883pDetect(&mag) && mag.init(&mag), "detect/init failed");
++    setSample(100, -200, 300, true);
++    CHECK(mag.read(&mag), "read returned false with DRDY=1");
++    /* CW270FLIP at readout: X = -y, Y = -x, Z = -z */
++    CHECK(mag.magADCRaw[0] == 200 && mag.magADCRaw[1] == -100 && mag.magADCRaw[2] == -300,
++          "raw %d %d %d, expected 200 -100 -300", mag.magADCRaw[0], mag.magADCRaw[1], mag.magADCRaw[2]);
++}
++
++static void caseExtremes(void)
++{
++    magDev_t mag; memset(&mag, 0, sizeof(mag));
++    chipPowerOn(0x80);
++    CHECK(qmc5883pDetect(&mag) && mag.init(&mag), "detect/init failed");
++    setSample(32767, -32767, 0, true);
++    CHECK(mag.read(&mag), "read failed");
++    CHECK(mag.magADCRaw[0] == 32767 && mag.magADCRaw[1] == -32767 && mag.magADCRaw[2] == 0,
++          "raw %d %d %d, expected 32767 -32767 0", mag.magADCRaw[0], mag.magADCRaw[1], mag.magADCRaw[2]);
++}
++
++int main(void)
++{
++    printf("QMC5883P driver tests (drivers/compass/compass_qmc5883p.c, unmodified backport of PR #10994)\n");
++    int passed = 0, total = 0;
++    total++; passed += runCase("detect: ID 0x80, reset written before ID read", caseDetect);
++    total++; passed += runCase("no detect: wrong ID 0xFF", caseWrongId);
++    total++; passed += runCase("no detect: chip absent (NACK)", caseAbsent);
++    total++; passed += runCase("init: reset, 0x29=0x06, 8 G range, 200 Hz continuous", caseInit);
++    total++; passed += runCase("read rejected when DRDY=0, axes zeroed", caseNoDataReady);
++    total++; passed += runCase("read: CW270FLIP mapping X=-y Y=-x Z=-z", caseAxisMapping);
++    total++; passed += runCase("read: int16 extremes", caseExtremes);
++    printf("QMC5883P tests: %d/%d passed%s\n", passed, total, failures ? " -- FAILED" : "");
++    return failures ? 1 : 0;
++}
+diff --git a/tools/fcf411quad/qmc5883p_test/run_qmc5883p_test.sh b/tools/fcf411quad/qmc5883p_test/run_qmc5883p_test.sh
+new file mode 100644
+index 000000000..16f364362
+--- /dev/null
++++ b/tools/fcf411quad/qmc5883p_test/run_qmc5883p_test.sh
+@@ -0,0 +1,12 @@
++#!/usr/bin/env bash
++# Build and run the QMC5883P driver host test with Cygwin gcc.
++# Usage: C:\cygwin64\bin\bash.exe -lc "bash /cygdrive/c/drone/inav/tools/fcf411quad/qmc5883p_test/run_qmc5883p_test.sh"
++set -euo pipefail
++export PATH=/usr/bin
++SRC=/cygdrive/c/drone/inav
++OUT=/cygdrive/c/drone/build-cygwin-qmc5883ptest
++mkdir -p "$OUT"
++gcc -std=gnu11 -Wall -Wextra -Werror -O1 \
++    -I"$SRC/src/test/unit" -I"$SRC/src/main" \
++    -o "$OUT/qmc5883p_test.exe" "$SRC/tools/fcf411quad/qmc5883p_test/qmc5883p_test.c"
++"$OUT/qmc5883p_test.exe"
+diff --git a/tools/fcf411quad/run_all.ps1 b/tools/fcf411quad/run_all.ps1
+new file mode 100644
+index 000000000..70dc177f2
+--- /dev/null
++++ b/tools/fcf411quad/run_all.ps1
+@@ -0,0 +1,207 @@
++<#
++.SYNOPSIS
++  FCF411QUAD software test suite (Windows 11, no WSL). Exits non-zero on any failure.
++
++.DESCRIPTION
++  1  Firmware build (MSYS2 + xPack + Ninja), 0 errors / 0 warnings, .hex present, memory use
++  2  Pin audit            (target.h / target.c against the hardware table)
++  3  ELF audit            (timerHardware, SystemCoreClock, PLLCFGR, USB clock, I2C device registry)
++  4  Unit tests           (Cygwin, -DTOOLCHAIN=none, ninja check)
++  5  SITL CLI test        (Cygwin SITL, TCP 5760, both CLI files except 'save', read-back;
++                          SITL is not FCF411QUAD: proves CLI syntax/storage, not board pins)
++  6  iBUS parser tests    (src/main/rx/ibus.c compiled unchanged, Cygwin gcc; port mode RX-only)
++  6b QMC5883P driver     (backported drivers/compass/compass_qmc5883p.c vs a register-level chip model)
++  7  cppcheck             (target folder + backported QMC5883P driver)
++  8  Mutation proof       (scratch worktree: M1/M2 swap + HSE 8 MHz build must fail tests 2 and 3;
++                          4 text mutants must fail test 2 with the expected message)
++
++  Requirements: C:\msys64 with fstab mount "C:/drone /drone", xPack in C:\drone\xpack,
++  C:\cygwin64 (cmake ruby rubygems+getoptlong ninja gcc-g++), py -3 with pyelftools, cppcheck.
++
++.PARAMETER Quick
++  Reuse the existing firmware build folder instead of a clean build (warning count then only
++  covers files that were recompiled).
++#>
++param([switch]$Quick)
++
++# 'Continue': under Windows PowerShell 5.1, stderr from native tools (git progress, cmake) would
++# otherwise become terminating errors. Every step checks exit codes explicitly instead.
++$ErrorActionPreference = 'Continue'
++$env:PYTHONDONTWRITEBYTECODE = '1'
++
++$Repo      = (Resolve-Path "$PSScriptRoot\..\..").Path            # C:\drone\inav
++$Tools     = $PSScriptRoot
++$Msys      = 'C:\msys64\usr\bin\bash.exe'
++$Cyg       = 'C:\cygwin64\bin\bash.exe'
++$CygBin    = 'C:\cygwin64\bin'
++$Cppcheck  = 'C:\Program Files\Cppcheck\cppcheck.exe'
++$FwBuild   = 'C:\drone\build-fcf411quad'                           # MSYS2 only
++$MutTree   = 'C:\drone\scratch\inav-mut'                           # git worktree for the mutant
++$MutBuild  = 'C:\drone\scratch\build-mut'                          # MSYS2 only
++$SitlExe   = 'C:\drone\build-cygwin-sitl\bin\SITL.elf.exe'         # Cygwin only
++$LogDir    = 'C:\drone\test-logs\' + (Get-Date -Format 'yyyyMMdd-HHmmss')
++New-Item -ItemType Directory -Force $LogDir | Out-Null
++
++function To-Msys([string]$p) { '/drone' + ($p.Substring('C:\drone'.Length) -replace '\\', '/') }
++function To-Cyg([string]$p)  { '/cygdrive/c' + ($p.Substring(2) -replace '\\', '/') }
++
++$results = [System.Collections.Generic.List[object]]::new()
++function Step([string]$id, [string]$name, [scriptblock]$body) {
++    Write-Host ""
++    Write-Host "===== [$id] $name =====" -ForegroundColor Cyan
++    $log = Join-Path $LogDir ("{0}_{1}.log" -f $id, ($name -replace '[^A-Za-z0-9]+', '_'))
++    $t = Get-Date
++    try {
++        $verdict = & $body 2>&1 | Tee-Object -FilePath $log | ForEach-Object { Write-Host $_; $_ } | Select-Object -Last 1
++        if ($verdict -isnot [string] -or $verdict -notin 'PASS', 'FAIL') { $verdict = 'FAIL' }
++    } catch {
++        Write-Host "EXCEPTION: $_" -ForegroundColor Red
++        Add-Content $log "EXCEPTION: $_"
++        $verdict = 'FAIL'
++    }
++    $color = @{ 'PASS' = 'Green'; 'FAIL' = 'Red' }[$verdict]
++    Write-Host ("[{0}] {1}: {2} ({3:n0} s)" -f $id, $name, $verdict, ((Get-Date) - $t).TotalSeconds) -ForegroundColor $color
++    $results.Add([pscustomobject]@{ Id = $id; Test = $name; Result = $verdict; Log = $log })
++}
++
++function Invoke-Msys([string]$cmd) {
++    $env:MSYSTEM = 'MSYS'; $env:MSYS2_PATH_TYPE = 'minimal'; $env:CHERE_INVOKING = '1'
++    & $Msys -lc $cmd
++    $code = $LASTEXITCODE
++    Remove-Item Env:MSYSTEM, Env:MSYS2_PATH_TYPE, Env:CHERE_INVOKING -ErrorAction SilentlyContinue
++    return $code
++}
++function Invoke-Cyg([string]$cmd) { & $Cyg -lc $cmd; return $LASTEXITCODE }
++function Verdict([bool]$ok) { if ($ok) { 'PASS' } else { 'FAIL' } }
++
++$build = To-Msys "$Tools\msys2_build.sh"
++$elf   = "$FwBuild\bin\FCF411QUAD.elf"
++
++# ---------------------------------------------------------------------------------------------
++Step 1 'Firmware build' {
++    if (-not $Quick -and (Test-Path $FwBuild)) { Remove-Item -Recurse -Force $FwBuild }
++    $out = Invoke-Msys "SRC_DIR=/drone/inav BUILD_DIR=$(To-Msys $FwBuild) bash $build FCF411QUAD 2>&1"
++    $code = $out[-1]; $lines = $out[0..($out.Count - 2)]
++    $lines | Where-Object { $_ -cmatch 'warning:|error:|Memory region|FLASH|RAM:|FAILED' }
++    $warn = @($lines | Where-Object { $_ -cmatch 'warning:' }).Count
++    $err  = @($lines | Where-Object { $_ -cmatch 'error:|FAILED' }).Count
++    $hex  = Get-ChildItem "$FwBuild\*FCF411QUAD.hex" -ErrorAction SilentlyContinue
++    "ninja exit $code, errors $err, warnings $warn, hex: $(if ($hex) { "$($hex.Name) ($($hex.Length) bytes)" } else { 'MISSING' })"
++    Verdict ($code -eq 0 -and $err -eq 0 -and $warn -eq 0 -and $hex)
++}
++
++Step 2 'Pin audit' {
++    py -3 "$Tools\pin_audit.py" "$Repo\src\main\target\FCF411QUAD"
++    Verdict ($LASTEXITCODE -eq 0)
++}
++
++Step 3 'ELF audit' {
++    py -3 "$Tools\elf_audit.py" $elf
++    Verdict ($LASTEXITCODE -eq 0)
++}
++
++Step 4 'Unit tests (Cygwin)' {
++    $code = Invoke-Cyg "bash $(To-Cyg "$Tools\cygwin_unit_tests.sh") 2>&1"
++    $code[0..($code.Count - 2)] | Select-Object -Last 8
++    Verdict ($code[-1] -eq 0)
++}
++
++Step 5 'SITL CLI test (Cygwin)' {
++    $code = Invoke-Cyg "bash $(To-Cyg "$Tools\cygwin_sitl_build.sh") 2>&1"
++    $code[0..($code.Count - 2)] | Select-Object -Last 3
++    if ($code[-1] -ne 0) { 'SITL build failed'; return 'FAIL' }
++    py -3 "$Tools\sitl_cli_test.py" $SitlExe $CygBin 'C:\drone\scratch\sitl'
++    Verdict ($LASTEXITCODE -eq 0)
++}
++
++Step 6 'iBUS parser tests' {
++    $code = Invoke-Cyg "bash $(To-Cyg "$Tools\ibus_test\run_ibus_test.sh") 2>&1"
++    $code[0..($code.Count - 2)]
++    Verdict ($code[-1] -eq 0)
++}
++
++Step '6b' 'QMC5883P driver tests' {
++    $code = Invoke-Cyg "bash $(To-Cyg "$Tools\qmc5883p_test\run_qmc5883p_test.sh") 2>&1"
++    $code[0..($code.Count - 2)]
++    Verdict ($code[-1] -eq 0)
++}
++
++Step 7 'cppcheck' {
++    py -3 "$Tools\run_cppcheck.py" $Cppcheck "$Repo\src\main\target\FCF411QUAD" "$Repo\src\main\drivers\compass\compass_qmc5883p.c"
++    Verdict ($LASTEXITCODE -eq 0)
++}
++
++Step 8 'Mutation proof (tests 2+3 must fail)' {
++    $mutDir = "$MutTree\src\main\target\FCF411QUAD"
++    $goodDir = "$Repo\src\main\target\FCF411QUAD"
++    $ok = $true
++
++    # Fresh worktree at the current commit. --relative-paths: an absolute "gitdir: C:/..." pointer is
++    # misread by INAV's cmake/GetGitRevisionDescription.cmake under MSYS2 (needs git >= 2.48).
++    if ((Test-Path "$MutTree\.git") -and ((Get-Content "$MutTree\.git") -notmatch '^gitdir: \.\.')) {
++        git -C $Repo worktree remove --force $MutTree 2>&1
++        if ($LASTEXITCODE -ne 0) { 'git worktree remove failed'; return 'FAIL' }
++    }
++    if (-not (Test-Path "$MutTree\.git")) {
++        git -C $Repo worktree add --relative-paths --detach $MutTree HEAD 2>&1
++        if ($LASTEXITCODE -ne 0) { 'git worktree add failed'; return 'FAIL' }
++    }
++    "worktree pointer: $(Get-Content "$MutTree\.git")"
++    $head = git -C $Repo rev-parse HEAD
++    if ($LASTEXITCODE -ne 0) { 'git rev-parse failed'; return 'FAIL' }
++    # -f: the scratch worktree still holds the previous run's mutants; discard them
++    git -C $MutTree checkout -q -f --detach $head 2>&1
++    if ($LASTEXITCODE -ne 0) { 'git checkout in worktree failed'; return 'FAIL' }
++    git -C $MutTree reset -q --hard 2>&1
++    if ($LASTEXITCODE -ne 0) { 'git reset in worktree failed'; return 'FAIL' }
++
++    # Text-only mutants: the pin audit alone must reject each with the named problem.
++    $textMutants = [ordered]@{
++        'no_beeper_inverted' = 'target.h missing #define BEEPER_INVERTED'
++        'led_inverted'       = 'unexpected #define LED0_INVERTED'
++        'spi2'               = 'unexpected #define USE_SPI_DEVICE_2'
++        'dshot'              = 'config.c selects PWM_TYPE_DSHOT'
++    }
++    foreach ($m in $textMutants.Keys) {
++        py -3 "$Tools\mutate_swap_motors.py" $m $goodDir $mutDir
++        if ($LASTEXITCODE -ne 0) { return 'FAIL' }
++        $pa = py -3 "$Tools\pin_audit.py" $mutDir; $code = $LASTEXITCODE
++        $hit = [bool]($pa -match [regex]::Escape($textMutants[$m]))
++        $pa | Select-String '^FAIL'
++        "  mutant $m -> pin audit exit $code, expected message found: $hit"
++        if ($code -eq 0 -or -not $hit) { $ok = $false }
++    }
++
++    # Built mutant: motor pins swapped and crystal 8 MHz. Both audits must report both mistakes.
++    py -3 "$Tools\mutate_swap_motors.py" build $goodDir $mutDir
++    if ($LASTEXITCODE -ne 0) { return 'FAIL' }
++
++    '--- pin audit on build mutant (expected: FAIL)'
++    $pa = py -3 "$Tools\pin_audit.py" $mutDir; $paCode = $LASTEXITCODE
++    $pa | Select-String '^FAIL'
++    $paOk = ($paCode -ne 0) -and ($pa -match 'M1 is TIM3 CH3 PB1') -and ($pa -match 'M2 is TIM3 CH4 PB0') `
++            -and ($pa -match 'HSE_MHZ is 8, expected 25')
++
++    '--- build mutant firmware'
++    $out = Invoke-Msys "SRC_DIR=$(To-Msys $MutTree) BUILD_DIR=$(To-Msys $MutBuild) bash $build FCF411QUAD 2>&1"
++    if ($out[-1] -ne 0) { $out | Select-Object -Last 15; 'mutant build failed'; return 'FAIL' }
++
++    '--- ELF audit on build mutant (expected: FAIL)'
++    $ea = py -3 "$Tools\elf_audit.py" "$MutBuild\bin\FCF411QUAD.elf"; $eaCode = $LASTEXITCODE
++    $ea | Select-String '^FAIL|PLLCFGR|\] M[12]'
++    $eaOk = ($eaCode -ne 0) -and ($ea -match 'M1 pin is PB1, expected PB0') -and ($ea -match 'M2 pin is PB0, expected PB1') `
++            -and ($ea -match 'PLLCFGR 0x04403019 for HSE 25 MHz not found') -and ($ea -match 'another crystal present: .*HSE 8 MHz')
++
++    "text mutants all rejected: $ok; pin audit caught swap + crystal: $paOk; ELF audit caught swap + crystal: $eaOk"
++    Verdict ($ok -and $paOk -and $eaOk)
++}
++
++# ---------------------------------------------------------------------------------------------
++Write-Host ""
++Write-Host "===== Summary =====" -ForegroundColor Cyan
++$results | Format-Table Id, Test, Result -AutoSize | Out-String | Write-Host
++Write-Host "Logs: $LogDir"
++$failed = @($results | Where-Object { $_.Result -eq 'FAIL' }).Count
++if ($failed) { Write-Host "$failed test(s) FAILED" -ForegroundColor Red; exit 1 }
++Write-Host "All tests passed" -ForegroundColor Green
++exit 0
+diff --git a/tools/fcf411quad/run_cppcheck.py b/tools/fcf411quad/run_cppcheck.py
+new file mode 100644
+index 000000000..130db600f
+--- /dev/null
++++ b/tools/fcf411quad/run_cppcheck.py
+@@ -0,0 +1,61 @@
++#!/usr/bin/env python3
++"""cppcheck on src/main/target/FCF411QUAD (with INAV headers on the include path).
++
++Fails on any finding located in the target folder. Findings located in upstream INAV
++headers pulled in by the includes are printed as out of scope (the target may not edit them).
++
++Usage: run_cppcheck.py [cppcheck.exe] [target_dir] [extra source files...]
++Extra files (e.g. the backported QMC5883P driver) are checked too and their findings count as ours.
++"""
++import subprocess
++import sys
++from pathlib import Path
++
++repo = Path(__file__).resolve().parents[2]
++exe = sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files\Cppcheck\cppcheck.exe"
++tdir = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else repo / "src/main/target/FCF411QUAD"
++extra = [Path(a).resolve() for a in sys.argv[3:]]
++
++cmd = [exe, "--enable=warning,style,performance,portability", "--std=c11", "--inline-suppr",
++       "--suppress=missingIncludeSystem", "-DSTM32F411xE", "-DSTM32F4",
++       "-I", str(tdir), "-I", str(repo / "src/main"),
++       "--template={file}|{line}|{severity}|{id}|{message}", str(tdir)] + [str(e) for e in extra]
++print("$ " + " ".join('"%s"' % c if " " in c else c for c in cmd))
++r = subprocess.run(cmd, capture_output=True, text=True)
++print(r.stdout.strip())
++ours, upstream = [], []
++for line in r.stderr.splitlines():
++    parts = line.split("|", 4)
++    if len(parts) != 5:
++        continue
++    f = Path(parts[0]).resolve()
++    (ours if (tdir in f.parents or f in extra) else upstream).append(line)
++
++# Reviewed findings in the backported upstream QMC5883P driver, kept byte-identical to PR #10994.
++# Style only (const-correctness hints); no behaviour change. Matched on file, severity and id.
++ACCEPTED = {
++    ("compass_qmc5883p.c", "style", "constParameterCallback"):
++        "qmc5883pInit signature is fixed by sensorMagInitFuncPtr (drivers/sensor.h)",
++    ("compass_qmc5883p.c", "style", "constParameterPointer"):
++        "deviceDetect(magDev_t *) could take const; upstream code kept unchanged",
++}
++accepted = []
++for l in list(ours):
++    p = l.split("|", 4)
++    why = ACCEPTED.get((Path(p[0]).name, p[2], p[3]))
++    if why:
++        ours.remove(l)
++        accepted.append((l, why))
++
++for l in upstream:
++    print("out of scope (upstream INAV file): " + l)
++for l, why in accepted:
++    print("accepted (reviewed, style only): %s  -- %s" % (l, why))
++for l in ours:
++    print("FINDING: " + l)
++if r.returncode not in (0, 1):
++    print("cppcheck failed to run (exit %d)" % r.returncode)
++    sys.exit(2)
++print("cppcheck: %s (%d finding(s) in target, %d accepted, %d in upstream headers)" % (
++    "FAILED" if ours else "PASSED", len(ours), len(accepted), len(upstream)))
++sys.exit(1 if ours else 0)
+diff --git a/tools/fcf411quad/sitl_cli_test.py b/tools/fcf411quad/sitl_cli_test.py
+new file mode 100644
+index 000000000..a5ad1c461
+--- /dev/null
++++ b/tools/fcf411quad/sitl_cli_test.py
+@@ -0,0 +1,267 @@
++#!/usr/bin/env python3
++"""CLI test in INAV 7.1.2 SITL (Cygwin build).
++
++Starts SITL with a fresh EEPROM, connects to TCP 5760 (UART1), enters the CLI with '#',
++sends every line of cli_stage_a.txt then cli_stage_b.txt except 'save', and fails on any
++error/invalid reply. Then reads back mmix, serial, aux and map (and 'get' for every 'set')
++and compares them with the files.
++
++Limitation: SITL is INAV's simulator target, not FCF411QUAD. It proves that every CLI line is
++accepted by INAV 7.1.2's settings/CLI code and stored as written. It does NOT prove anything about
++FCF411QUAD's pins, timers or UART numbering on the real board. Steps 2-3 (pin and ELF audits) and
++the bench checklist cover those.
++
++Usage: sitl_cli_test.py <SITL.elf.exe> <cygwin bin dir> <work dir>
++"""
++import os
++import re
++import socket
++import subprocess
++import sys
++import time
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++CLI_FILES = [HERE / "cli_stage_a.txt", HERE / "cli_stage_b.txt"]
++PORT = 5760        # UART1: CLI session
++MSP_PORT = 5761    # UART2: MSP read-back of the serial config
++
++# io/serial.c:104 baudRates[], indexed by baudRate_e
++BAUD_RATES = [0, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 250000,
++              460800, 921600, 1000000, 1500000, 2000000, 2470000]
++MSP2_COMMON_SERIAL_CONFIG = 0x1009  # msp/msp_protocol_v2_common.h:29
++
++
++def crc8_dvb_s2(data):
++    crc = 0
++    for b in data:
++        crc ^= b
++        for _ in range(8):
++            crc = ((crc << 1) ^ 0xD5) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
++    return crc
++
++
++def msp2_request(sock, cmd, timeout=5.0):
++    body = bytes([0]) + cmd.to_bytes(2, "little") + (0).to_bytes(2, "little")
++    sock.sendall(b"$X<" + body + bytes([crc8_dvb_s2(body)]))
++    buf, end = b"", time.time() + timeout
++    sock.settimeout(0.2)
++    while time.time() < end:
++        try:
++            chunk = sock.recv(4096)
++        except socket.timeout:
++            continue
++        if not chunk:
++            raise ConnectionError("MSP port closed")
++        buf += chunk
++        i = buf.find(b"$X")
++        if i >= 0 and len(buf) >= i + 8:
++            size = int.from_bytes(buf[i + 6:i + 8], "little")
++            if len(buf) >= i + 9 + size:
++                if buf[i + 2:i + 3] != b">":
++                    raise ValueError("MSP error reply %r" % buf[i:i + 9 + size])
++                frame = buf[i + 3:i + 8 + size]
++                if crc8_dvb_s2(frame) != buf[i + 8 + size]:
++                    raise ValueError("MSP CRC mismatch")
++                if int.from_bytes(frame[1:3], "little") != cmd:
++                    raise ValueError("MSP reply for wrong command")
++                return frame[5:]
++    raise TimeoutError("no MSP reply to 0x%04x" % cmd)
++
++
++def msp_serial_config(port):
++    """{id: [functionMask, msp, gps, telemetry, peripheral baud]} from fc/fc_msp.c:1055-1066."""
++    with socket.create_connection(("127.0.0.1", port), timeout=2) as s:
++        payload = msp2_request(s, MSP2_COMMON_SERIAL_CONFIG)
++    out = {}
++    for k in range(0, len(payload) - len(payload) % 9, 9):
++        ident = payload[k]
++        mask = int.from_bytes(payload[k + 1:k + 5], "little")
++        bauds = [BAUD_RATES[b] for b in payload[k + 5:k + 9]]
++        out[str(ident)] = [str(mask)] + [str(b) for b in bauds]
++    return out
++BAD_REPLY = re.compile(r"error|invalid|unknown|not found|out of range|bad|unsupported", re.I)
++
++
++class Cli:
++    def __init__(self, sock):
++        self.s = sock
++        self.s.settimeout(0.2)
++        self.t0 = time.time()
++
++    def read_until_prompt(self, timeout=10.0):
++        buf = b""
++        end = time.time() + timeout
++        while time.time() < end:
++            try:
++                chunk = self.s.recv(65536)
++            except socket.timeout:
++                continue
++            if not chunk:
++                raise ConnectionError("SITL closed the TCP connection %.2f s after connect; got %r"
++                                      % (time.time() - self.t0, buf[-400:]))
++            buf += chunk
++            if buf.endswith(b"\r\n# ") or buf.endswith(b"\n# ") or buf == b"# ":
++                if os.environ.get("SITL_CLI_DEBUG"):
++                    print("    [raw %.3f] %r" % (time.time() - self.t0, buf[-70:]))
++                return buf.decode("ascii", "replace")
++        raise TimeoutError("no CLI prompt; got %r" % buf[-400:])
++
++    def cmd(self, line):
++        self.s.sendall(line.encode("ascii") + b"\n")
++        out = self.read_until_prompt()
++        lines = [l.rstrip() for l in out.replace("\r", "").split("\n")]
++        # drop echo of the command and the trailing prompt
++        lines = [l for l in lines if l and l != "#" and l != "# " and l.strip() != line.strip()]
++        return lines
++
++
++def norm(line):
++    return " ".join(line.split())
++
++
++def fnorm(tokens):
++    out = []
++    for t in tokens:
++        try:
++            out.append("%.3f" % float(t))
++        except ValueError:
++            out.append(t)
++    return out
++
++
++def main():
++    if len(sys.argv) != 4:
++        print(__doc__)
++        return 2
++    sitl, cygbin, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
++    work.mkdir(parents=True, exist_ok=True)
++    eeprom = work / "eeprom.bin"
++    if eeprom.exists():
++        eeprom.unlink()
++
++    env = dict(os.environ)
++    env["PATH"] = cygbin + os.pathsep + env["PATH"]   # cygwin1.dll must be reachable
++    log = open(work / "sitl_stdout.log", "w")
++    proc = subprocess.Popen([str(sitl), "--path=eeprom.bin"], cwd=str(work), env=env,
++                            stdout=log, stderr=subprocess.STDOUT)
++    errors = []
++    try:
++        sock = None
++        for _ in range(100):
++            if proc.poll() is not None:
++                raise SystemExit("FAIL: SITL exited early with code %s" % proc.returncode)
++            try:
++                sock = socket.create_connection(("127.0.0.1", PORT), timeout=1)
++                break
++            except OSError:
++                time.sleep(0.3)
++        if sock is None:
++            raise SystemExit("FAIL: could not connect to SITL TCP %d" % PORT)
++        print("connected to SITL on TCP %d (pid %d)" % (PORT, proc.pid))
++        time.sleep(1.0)
++
++        cli = Cli(sock)
++        sock.sendall(b"#")
++        banner = cli.read_until_prompt(15)
++        if "CLI" not in banner:
++            errors.append("no CLI banner after '#': %r" % banner[-200:])
++        print("entered CLI: %s" % " ".join(banner.split())[:80])
++
++        sent, sets, expected = 0, {}, {"mmix": {}, "serial": {}, "aux": {}, "map": None}
++        for f in CLI_FILES:
++            print("--- %s" % f.name)
++            for raw in f.read_text().splitlines():
++                line = raw.strip()
++                if not line or line.startswith("#"):
++                    continue
++                if line == "save":
++                    print("  (skipped) save")
++                    continue
++                reply = cli.cmd(line)
++                sent += 1
++                bad = [r for r in reply if BAD_REPLY.search(r)]
++                status = "ERROR" if bad else "ok"
++                print("  %-44s -> %s%s" % (line, status, (" | " + " / ".join(reply))[:110] if reply else ""))
++                if bad:
++                    errors.append("'%s' replied: %s" % (line, " / ".join(bad)))
++                tok = line.split()
++                if tok[0] == "set":
++                    m = re.match(r"set\s+(\w+)\s*=\s*(.+)$", line)
++                    sets[m.group(1)] = m.group(2).strip()
++                elif tok[0] == "mmix" and tok[1] != "reset":
++                    expected["mmix"][tok[1]] = fnorm(tok[2:])
++                elif tok[0] == "serial":
++                    expected["serial"][tok[1]] = tok[2:]
++                elif tok[0] == "aux":
++                    expected["aux"][tok[1]] = tok[2:]
++                elif tok[0] == "map":
++                    expected["map"] = tok[1]
++
++        print("--- read back")
++        got = {}
++        for what in ("mmix", "aux"):
++            got[what] = {}
++            for l in cli.cmd(what):
++                t = norm(l).split()
++                if t and t[0] == what and len(t) > 2:
++                    got[what][t[1]] = fnorm(t[2:]) if what == "mmix" else t[2:]
++        # The CLI 'serial' listing is NOT used in SITL: printSerial() (fc/cli.c:751) prints uint32 baud
++        # rates with %ld, and common/printf.c:112 formats into char bf[12]. With 64-bit 'long' (Cygwin
++        # SITL) garbage upper bits overflow bf and SITL drops the connection. On the 32-bit STM32 the
++        # same code is safe. The same live serialConfig() is read over MSP on UART2 instead.
++        got["serial"] = msp_serial_config(MSP_PORT)
++        print("  serial (via MSP2_COMMON_SERIAL_CONFIG on TCP %d): %s" % (MSP_PORT, got["serial"]))
++        for idx, exp in expected["mmix"].items():
++            g = got["mmix"].get(idx)
++            print("  mmix %s: %s" % (idx, " ".join(g) if g else None))
++            if g != exp:
++                errors.append("mmix %s read back %s, expected %s" % (idx, g, exp))
++        extra = sorted(set(got["mmix"]) - set(expected["mmix"]))
++        if extra:
++            errors.append("unexpected extra mmix rows %s" % extra)
++        for what in ("serial", "aux"):
++            for idx, exp in expected[what].items():
++                g = got[what].get(idx)
++                print("  %s %s: %s" % (what, idx, " ".join(g) if g else None))
++                if g != exp:
++                    errors.append("%s %s read back %s, expected %s" % (what, idx, g, exp))
++        mp = [norm(l) for l in cli.cmd("map") if l.lower().startswith("map")]
++        print("  %s" % (mp[0] if mp else "map: no reply"))
++        if not mp or not mp[0].split()[1].startswith(expected["map"]):
++            errors.append("map read back %s, expected %s" % (mp, expected["map"]))
++        feat = " ".join(cli.cmd("feature"))
++        print("  feature: %s" % feat[:120])
++        if not re.search(r"\bGPS\b", feat) or re.search(r"-GPS\b", feat):
++            errors.append("feature GPS not enabled after 'feature GPS'")
++
++        for name, val in sets.items():
++            reply = " ".join(cli.cmd("get " + name))
++            m = re.search(r"\b%s\s*=\s*(\S+)" % re.escape(name), reply)
++            g = m.group(1) if m else None
++            if g is None or g.upper() != val.upper():
++                errors.append("get %s = %s, expected %s" % (name, g, val))
++        print("  get: %d settings compared" % len(sets))
++        sock.close()
++    finally:
++        if proc.poll() is not None:
++            print("SITL had exited with code %s (see %s)" % (proc.returncode, work / "sitl_stdout.log"))
++        proc.terminate()
++        try:
++            proc.wait(5)
++        except subprocess.TimeoutExpired:
++            proc.kill()
++        log.close()
++
++    print("sent %d CLI lines (save skipped)" % sent)
++    if errors:
++        for e in errors:
++            print("FAIL: " + e)
++        print("SITL CLI test: FAILED (%d problem(s))" % len(errors))
++        return 1
++    print("SITL CLI test: PASSED")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

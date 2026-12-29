@@ -1,0 +1,6 @@
+set nav_extra_arming_safety = ON
+set nav_rth_allow_landing = ALWAYS
+set nav_rth_altitude = 2000
+aux 3 3 1 1400 1600
+aux 4 11 1 1700 2100
+save

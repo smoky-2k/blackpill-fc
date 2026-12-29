@@ -1,0 +1,36 @@
+mmix reset
+mmix 0 1.000 -1.000 1.000 -1.000
+mmix 1 1.000 -1.000 -1.000 1.000
+mmix 2 1.000 1.000 1.000 1.000
+mmix 3 1.000 1.000 -1.000 -1.000
+smix reset
+serial 0 2 115200 38400 0 115200
+serial 1 64 115200 115200 0 115200
+feature GPS
+map AETR
+set platform_type = MULTIROTOR
+set model_preview_type = 3
+set receiver_type = SERIAL
+set serialrx_provider = IBUS
+set gps_provider = UBLOX
+set gps_auto_config = ON
+set gps_auto_baud = ON
+set gps_min_sats = 7
+set mag_hardware = AUTO
+set baro_hardware = BMP280
+set vbat_scale = 1100
+set motor_pwm_protocol = STANDARD
+set motor_pwm_rate = 400
+set looptime = 1000
+set min_check = 1050
+set max_check = 1950
+set deadband = 5
+set yaw_deadband = 5
+set max_angle_inclination_rll = 300
+set max_angle_inclination_pit = 300
+set failsafe_delay = 5
+set failsafe_procedure = LAND
+aux 0 0 0 1700 2100
+aux 1 1 1 900 2100
+aux 2 27 1 1200 1300
+save
