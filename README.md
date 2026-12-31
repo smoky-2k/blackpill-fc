@@ -1,10 +1,14 @@
+[![BlackPill FC, a DIY quadcopter flight controller: STM32F411, running INAV 7.1.2](images/banner.jpg)](https://github.com/smoky-2k/blackpill-fc)
+
 # BlackPill FC
 
 A DIY quadcopter flight controller I built on perfboard around an STM32F411 Black Pill, running INAV 7.1.2 with my own board target.
 
-![STM32F411](https://img.shields.io/badge/MCU-STM32F411-blue)
-![INAV 7.1.2](https://img.shields.io/badge/firmware-INAV%207.1.2-blue)
+[![STM32F411](https://img.shields.io/badge/MCU-STM32F411-blue)](https://www.st.com/en/microcontrollers-microprocessors/stm32f411ce.html)
+[![INAV 7.1.2](https://img.shields.io/badge/firmware-INAV%207.1.2-blue)](https://github.com/iNavFlight/inav/releases/tag/7.1.2)
 [![GPL v3](https://img.shields.io/badge/licence-GPLv3-green)](LICENSE)
+
+**[Guide](docs/GUIDE.md)** · **[Hardware and wiring](docs/HARDWARE.md)** · **[Bench checklist](docs/BENCH_CHECKLIST.md)** · **[Setup and tuning](docs/SETUP_AND_TUNING.md)** · **[Test report](docs/TEST_REPORT.md)** · **[Firmware](firmware/)** · **[INAV Configurator 7.1.2](https://github.com/iNavFlight/inav-configurator/releases/tag/7.1.2)** · **[Report a problem](https://github.com/smoky-2k/blackpill-fc/issues)**
 
 | Front | Back |
 |---|---|
