@@ -10,10 +10,6 @@ A DIY quadcopter flight controller I built on perfboard around an STM32F411 Blac
 
 **[Guide](docs/GUIDE.md)** · **[Hardware and wiring](docs/HARDWARE.md)** · **[Bench checklist](docs/BENCH_CHECKLIST.md)** · **[Setup and tuning](docs/SETUP_AND_TUNING.md)** · **[Test report](docs/TEST_REPORT.md)** · **[Firmware](firmware/)** · **[INAV Configurator 7.1.2](https://github.com/iNavFlight/inav-configurator/releases/tag/7.1.2)** · **[Report a problem](https://github.com/smoky-2k/blackpill-fc/issues)**
 
-| Front | Back |
-|---|---|
-| ![Front of the DIY flight controller: Black Pill, compass, IMU, barometer and GPS on perfboard](images/board-front.jpg) | ![Back of the flight controller, showing the hand-soldered wiring](images/board-back.jpg) |
-
 It has an IMU, compass, barometer, GPS, iBUS radio input, battery sensing and four motor outputs. The plan is to fly it on an F450 with 1000 KV motors and 10-inch props.
 
 > [!CAUTION]
